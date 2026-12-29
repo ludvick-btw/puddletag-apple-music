@@ -9,114 +9,148 @@ import re
 import time
 import urllib.parse
 
+from puddlestuff.puddleobjects import PuddleConfig, language_locale, saved_language
 from puddlestuff.audioinfo import get_mime, strlength
 from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
-from PyQt6.QtCore import QCoreApplication
+import os
+
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, QTranslator
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
 LOOKUP_URL = 'https://itunes.apple.com/lookup?'
 FRONT_COVER = 3
 
-# The plugin's own texts in Polish. puddletag shows them when it runs in
-# Polish itself (its "Shortcuts" is then "Skróty").
-PL = {
-    'Apple Music is busy, trying again in %s seconds.': 'Apple Music jest zajęte, ponowna próba za %s s.',
-    "Apple Music's reply couldn't be read.": 'Nie udało się odczytać odpowiedzi Apple Music.',
-    '<p>Searches Apple Music by artist and album.</p>'
-    '<p>Type <b>artist;album</b>, or any words, to search by hand.</p>':
-    '<p>Wyszukuje w Apple Music według wykonawcy i albumu.</p>'
-    '<p>Aby szukać ręcznie, wpisz <b>wykonawca;album</b> albo dowolne słowa.</p>',
-    'Retrieve cover': 'Pobieraj okładkę',
-    'Cover size in pixels (10000 = the largest Apple has)': 'Rozmiar okładki w pikselach (10000 = największa, jaką ma Apple)',
-    'Store country': 'Kraj sklepu',
-    'Cover format (PNG is about 3 times larger)': 'Format okładki (PNG jest około 3 razy większy)',
-    'Searching Apple Music for %s': 'Wyszukiwanie w Apple Music: %s',
-    'Album or artist required.': 'Potrzebny jest album albo wykonawca.',
-    'Retrieving cover: %s': 'Pobieranie okładki: %s',
-    'Error retrieving cover: %s': 'Błąd pobierania okładki: %s',
-}
+# The plugin's texts are translated like puddletag's own: one .qm file per
+# language in the translations folder (apple_music_pl.qm), made with Qt
+# Linguist from the matching .ts file.
+TRANSLATIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'translations')
+CONTEXT = 'Apple Music plugin'
+_translators = []  # Must live as long as puddletag.
 
 
-def polish():
-    return QCoreApplication.translate('Settings', 'Shortcuts') == 'Skróty'
+def _languages():
+    """Our translations, by language name (pl, de, pt_BR)."""
+    try:
+        names = os.listdir(TRANSLATIONS)
+    except OSError:
+        return {}
+    return {
+        n[len('apple_music_') : -3]: os.path.join(TRANSLATIONS, n)
+        for n in names
+        if n.startswith('apple_music_') and n.endswith('.qm')
+    }
 
 
-def tr(text):
-    return PL.get(text, text) if polish() else text
+def _chosen_language(langs):
+    """The language puddletag runs in, as it chooses it: the one set in
+    Preferences, else the system's."""
+    lang = PuddleConfig().get('main', 'lang', 'auto')
+    if lang == 'default':
+        return None
+    name = saved_language(lang, langs)
+    if name is not None:
+        return name
+    for tag in QLocale.system().uiLanguages():
+        wanted = language_locale(tag)
+        if wanted is None:
+            continue
+        if wanted.language() == QLocale.Language.English:
+            return None
+        for name in sorted(langs):
+            locale = language_locale(name)
+            if locale is not None and locale.language() == wanted.language():
+                return name
+    return None
 
 
-# Apple's store countries: code, English name, Polish name.
+def _load_translation():
+    langs = _languages()
+    name = _chosen_language(langs)
+    if name:
+        translator = QTranslator()
+        if translator.load(langs[name]):
+            QCoreApplication.installTranslator(translator)
+            _translators.append(translator)
+
+
+_load_translation()
+
+
+def translate(text):
+    return QCoreApplication.translate(CONTEXT, text)
+
+
+# Apple's store countries; the names are translated too.
 COUNTRIES = [
-    ('us', 'United States', 'Stany Zjednoczone'),
-    ('pl', 'Poland', 'Polska'),
-    ('gb', 'United Kingdom', 'Wielka Brytania'),
-    ('de', 'Germany', 'Niemcy'),
-    ('fr', 'France', 'Francja'),
-    ('it', 'Italy', 'Włochy'),
-    ('es', 'Spain', 'Hiszpania'),
-    ('pt', 'Portugal', 'Portugalia'),
-    ('nl', 'Netherlands', 'Holandia'),
-    ('be', 'Belgium', 'Belgia'),
-    ('lu', 'Luxembourg', 'Luksemburg'),
-    ('at', 'Austria', 'Austria'),
-    ('ch', 'Switzerland', 'Szwajcaria'),
-    ('ie', 'Ireland', 'Irlandia'),
-    ('dk', 'Denmark', 'Dania'),
-    ('se', 'Sweden', 'Szwecja'),
-    ('no', 'Norway', 'Norwegia'),
-    ('fi', 'Finland', 'Finlandia'),
-    ('is', 'Iceland', 'Islandia'),
-    ('ee', 'Estonia', 'Estonia'),
-    ('lv', 'Latvia', 'Łotwa'),
-    ('lt', 'Lithuania', 'Litwa'),
-    ('cz', 'Czechia', 'Czechy'),
-    ('sk', 'Slovakia', 'Słowacja'),
-    ('hu', 'Hungary', 'Węgry'),
-    ('si', 'Slovenia', 'Słowenia'),
-    ('hr', 'Croatia', 'Chorwacja'),
-    ('ro', 'Romania', 'Rumunia'),
-    ('bg', 'Bulgaria', 'Bułgaria'),
-    ('gr', 'Greece', 'Grecja'),
-    ('cy', 'Cyprus', 'Cypr'),
-    ('mt', 'Malta', 'Malta'),
-    ('ua', 'Ukraine', 'Ukraina'),
-    ('md', 'Moldova', 'Mołdawia'),
-    ('tr', 'Turkey', 'Turcja'),
-    ('il', 'Israel', 'Izrael'),
-    ('ae', 'United Arab Emirates', 'Zjednoczone Emiraty Arabskie'),
-    ('sa', 'Saudi Arabia', 'Arabia Saudyjska'),
-    ('eg', 'Egypt', 'Egipt'),
-    ('za', 'South Africa', 'Republika Południowej Afryki'),
-    ('ng', 'Nigeria', 'Nigeria'),
-    ('ca', 'Canada', 'Kanada'),
-    ('mx', 'Mexico', 'Meksyk'),
-    ('br', 'Brazil', 'Brazylia'),
-    ('ar', 'Argentina', 'Argentyna'),
-    ('cl', 'Chile', 'Chile'),
-    ('co', 'Colombia', 'Kolumbia'),
-    ('pe', 'Peru', 'Peru'),
-    ('jp', 'Japan', 'Japonia'),
-    ('kr', 'South Korea', 'Korea Południowa'),
-    ('cn', 'China', 'Chiny'),
-    ('hk', 'Hong Kong', 'Hongkong'),
-    ('tw', 'Taiwan', 'Tajwan'),
-    ('sg', 'Singapore', 'Singapur'),
-    ('my', 'Malaysia', 'Malezja'),
-    ('th', 'Thailand', 'Tajlandia'),
-    ('id', 'Indonesia', 'Indonezja'),
-    ('ph', 'Philippines', 'Filipiny'),
-    ('vn', 'Vietnam', 'Wietnam'),
-    ('in', 'India', 'Indie'),
-    ('au', 'Australia', 'Australia'),
-    ('nz', 'New Zealand', 'Nowa Zelandia'),
+    ('us', QT_TRANSLATE_NOOP('Apple Music plugin', 'United States')),
+    ('pl', QT_TRANSLATE_NOOP('Apple Music plugin', 'Poland')),
+    ('gb', QT_TRANSLATE_NOOP('Apple Music plugin', 'United Kingdom')),
+    ('de', QT_TRANSLATE_NOOP('Apple Music plugin', 'Germany')),
+    ('fr', QT_TRANSLATE_NOOP('Apple Music plugin', 'France')),
+    ('it', QT_TRANSLATE_NOOP('Apple Music plugin', 'Italy')),
+    ('es', QT_TRANSLATE_NOOP('Apple Music plugin', 'Spain')),
+    ('pt', QT_TRANSLATE_NOOP('Apple Music plugin', 'Portugal')),
+    ('nl', QT_TRANSLATE_NOOP('Apple Music plugin', 'Netherlands')),
+    ('be', QT_TRANSLATE_NOOP('Apple Music plugin', 'Belgium')),
+    ('lu', QT_TRANSLATE_NOOP('Apple Music plugin', 'Luxembourg')),
+    ('at', QT_TRANSLATE_NOOP('Apple Music plugin', 'Austria')),
+    ('ch', QT_TRANSLATE_NOOP('Apple Music plugin', 'Switzerland')),
+    ('ie', QT_TRANSLATE_NOOP('Apple Music plugin', 'Ireland')),
+    ('dk', QT_TRANSLATE_NOOP('Apple Music plugin', 'Denmark')),
+    ('se', QT_TRANSLATE_NOOP('Apple Music plugin', 'Sweden')),
+    ('no', QT_TRANSLATE_NOOP('Apple Music plugin', 'Norway')),
+    ('fi', QT_TRANSLATE_NOOP('Apple Music plugin', 'Finland')),
+    ('is', QT_TRANSLATE_NOOP('Apple Music plugin', 'Iceland')),
+    ('ee', QT_TRANSLATE_NOOP('Apple Music plugin', 'Estonia')),
+    ('lv', QT_TRANSLATE_NOOP('Apple Music plugin', 'Latvia')),
+    ('lt', QT_TRANSLATE_NOOP('Apple Music plugin', 'Lithuania')),
+    ('cz', QT_TRANSLATE_NOOP('Apple Music plugin', 'Czechia')),
+    ('sk', QT_TRANSLATE_NOOP('Apple Music plugin', 'Slovakia')),
+    ('hu', QT_TRANSLATE_NOOP('Apple Music plugin', 'Hungary')),
+    ('si', QT_TRANSLATE_NOOP('Apple Music plugin', 'Slovenia')),
+    ('hr', QT_TRANSLATE_NOOP('Apple Music plugin', 'Croatia')),
+    ('ro', QT_TRANSLATE_NOOP('Apple Music plugin', 'Romania')),
+    ('bg', QT_TRANSLATE_NOOP('Apple Music plugin', 'Bulgaria')),
+    ('gr', QT_TRANSLATE_NOOP('Apple Music plugin', 'Greece')),
+    ('cy', QT_TRANSLATE_NOOP('Apple Music plugin', 'Cyprus')),
+    ('mt', QT_TRANSLATE_NOOP('Apple Music plugin', 'Malta')),
+    ('ua', QT_TRANSLATE_NOOP('Apple Music plugin', 'Ukraine')),
+    ('md', QT_TRANSLATE_NOOP('Apple Music plugin', 'Moldova')),
+    ('tr', QT_TRANSLATE_NOOP('Apple Music plugin', 'Turkey')),
+    ('il', QT_TRANSLATE_NOOP('Apple Music plugin', 'Israel')),
+    ('ae', QT_TRANSLATE_NOOP('Apple Music plugin', 'United Arab Emirates')),
+    ('sa', QT_TRANSLATE_NOOP('Apple Music plugin', 'Saudi Arabia')),
+    ('eg', QT_TRANSLATE_NOOP('Apple Music plugin', 'Egypt')),
+    ('za', QT_TRANSLATE_NOOP('Apple Music plugin', 'South Africa')),
+    ('ng', QT_TRANSLATE_NOOP('Apple Music plugin', 'Nigeria')),
+    ('ca', QT_TRANSLATE_NOOP('Apple Music plugin', 'Canada')),
+    ('mx', QT_TRANSLATE_NOOP('Apple Music plugin', 'Mexico')),
+    ('br', QT_TRANSLATE_NOOP('Apple Music plugin', 'Brazil')),
+    ('ar', QT_TRANSLATE_NOOP('Apple Music plugin', 'Argentina')),
+    ('cl', QT_TRANSLATE_NOOP('Apple Music plugin', 'Chile')),
+    ('co', QT_TRANSLATE_NOOP('Apple Music plugin', 'Colombia')),
+    ('pe', QT_TRANSLATE_NOOP('Apple Music plugin', 'Peru')),
+    ('jp', QT_TRANSLATE_NOOP('Apple Music plugin', 'Japan')),
+    ('kr', QT_TRANSLATE_NOOP('Apple Music plugin', 'South Korea')),
+    ('cn', QT_TRANSLATE_NOOP('Apple Music plugin', 'China')),
+    ('hk', QT_TRANSLATE_NOOP('Apple Music plugin', 'Hong Kong')),
+    ('tw', QT_TRANSLATE_NOOP('Apple Music plugin', 'Taiwan')),
+    ('sg', QT_TRANSLATE_NOOP('Apple Music plugin', 'Singapore')),
+    ('my', QT_TRANSLATE_NOOP('Apple Music plugin', 'Malaysia')),
+    ('th', QT_TRANSLATE_NOOP('Apple Music plugin', 'Thailand')),
+    ('id', QT_TRANSLATE_NOOP('Apple Music plugin', 'Indonesia')),
+    ('ph', QT_TRANSLATE_NOOP('Apple Music plugin', 'Philippines')),
+    ('vn', QT_TRANSLATE_NOOP('Apple Music plugin', 'Vietnam')),
+    ('in', QT_TRANSLATE_NOOP('Apple Music plugin', 'India')),
+    ('au', QT_TRANSLATE_NOOP('Apple Music plugin', 'Australia')),
+    ('nz', QT_TRANSLATE_NOOP('Apple Music plugin', 'New Zealand')),
 ]
 CODES = [c[0] for c in COUNTRIES]
 
 
 def country_labels():
-    pl = polish()
-    return [f'{code} – {pln if pl else en}' for code, en, pln in COUNTRIES]
+    return [f'{code} – {translate(name)}' for code, name in COUNTRIES]
 
 
 def _fetch(url):
@@ -128,7 +162,7 @@ def _fetch(url):
         except RetrievalError as e:
             if getattr(e, 'code', None) != 403 or attempt == 2:
                 raise
-            write_log(tr('Apple Music is busy, trying again in %s seconds.'), 10)
+            write_log(QCoreApplication.translate('Apple Music plugin', 'Apple Music is busy, trying again in %s seconds.'), 10)
             time.sleep(10)
 
 
@@ -137,7 +171,7 @@ def _get(url, params):
     try:
         return json.loads(data.decode('utf-8'))['results']
     except (ValueError, KeyError):
-        raise RetrievalError(tr("Apple Music's reply couldn't be read.")) from None
+        raise RetrievalError(QCoreApplication.translate('Apple Music plugin', "Apple Music's reply couldn't be read.")) from None
 
 
 FORMATS = ['jpg', 'png']
@@ -180,19 +214,20 @@ class AppleMusic:
     group_by = ['album', 'artist']
 
     def __init__(self):
-        self.tooltip = tr(
+        self.tooltip = QCoreApplication.translate(
+            'Apple Music plugin',
             '<p>Searches Apple Music by artist and album.</p>'
-            '<p>Type <b>artist;album</b>, or any words, to search by hand.</p>'
+            '<p>Type <b>artist;album</b>, or any words, to search by hand.</p>',
         )
         self.get_cover = True
         self.size = 500
-        self.country = 'pl' if polish() else 'us'
+        self.country = 'us'
         self.ext = 'jpg'
         self.preferences = [
-            [tr('Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
-            [tr('Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
-            [tr('Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
-            [tr('Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
+            [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
         ]
 
     def applyPrefs(self, args):
@@ -207,7 +242,7 @@ class AppleMusic:
         self.ext = FORMATS[int(args[3])] if len(args) > 3 else 'jpg'
 
     def _search(self, term):
-        write_log(tr('Searching Apple Music for %s'), term)
+        write_log(QCoreApplication.translate('Apple Music plugin', 'Searching Apple Music for %s'), term)
         params = {'term': term, 'entity': 'album', 'country': self.country, 'limit': 25}
         return [(album_info(item), []) for item in _get(SEARCH_URL, params) if 'collectionId' in item]
 
@@ -226,7 +261,7 @@ class AppleMusic:
         artist = artists[0] if len(artists) == 1 else ''
         term = f'{artist} {album}'.strip()
         if not term:
-            raise RetrievalError(tr('Album or artist required.'))
+            raise RetrievalError(QCoreApplication.translate('Apple Music plugin', 'Album or artist required.'))
         return self._search(term)
 
     def retrieve(self, info):
@@ -237,12 +272,12 @@ class AppleMusic:
         info = dict(info)
         if self.get_cover and info.get('#artwork'):
             url = cover_url(info['#artwork'], self.size, self.ext)
-            write_log(tr('Retrieving cover: %s'), url)
+            write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
             try:
                 data = _fetch(url)
                 info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
             except RetrievalError as e:
-                write_log(tr('Error retrieving cover: %s'), e)
+                write_log(QCoreApplication.translate('Apple Music plugin', 'Error retrieving cover: %s'), e)
         return info, tracks
 
 

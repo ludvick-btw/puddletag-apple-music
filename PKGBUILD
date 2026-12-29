@@ -1,18 +1,30 @@
 # Maintainer: ludvick-btw
-pkgname=puddletag-apple-music
-pkgver=0.3.1
+pkgname=puddletag-apple-music-git
+_name=puddletag-apple-music
+pkgver=0
 pkgrel=1
 pkgdesc="puddletag plugin: Apple Music (iTunes) tag source - album tags, track lists and covers in a chosen size"
 arch=('any')
-url="https://github.com/ludvick-btw/puddletag-apple-music"
+url="https://github.com/ludvick-btw/$_name"
 license=('GPL-3.0-or-later')
 depends=('puddletag' 'python')
-source=('info' '__init__.py')
-sha256sums=('SKIP' 'SKIP')
+makedepends=('git')
+provides=("$_name")
+conflicts=("$_name")
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_name"
+  printf "%s.r%s.g%s" "$(grep -Po '^version = \K.*' info)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
 
 package() {
-  local site
+  cd "$_name"
+  local site dest
   site=$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
-  install -Dm644 info        "$pkgdir$site/puddlestuff/plugins/apple_music/info"
-  install -Dm644 __init__.py "$pkgdir$site/puddlestuff/plugins/apple_music/__init__.py"
+  dest="$pkgdir$site/puddlestuff/plugins/apple_music"
+  install -Dm644 info __init__.py -t "$dest"
+  install -Dm644 translations/*.qm -t "$dest/translations"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

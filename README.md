@@ -6,17 +6,32 @@ A [puddletag](https://github.com/puddletag/puddletag) plugin: **Apple Music** as
 - Retrieves album tags (album, artist, album artist, year, genre, copyright) and the track list.
 - Retrieves the front cover **in the size you choose** (100–10000 px; 10000 gives the largest Apple has), as JPEG or PNG.
 - Store country chosen from a list.
-- Polish texts when puddletag runs in Polish.
+- Translatable (Qt Linguist); Polish included.
 
 ## Install
 
-**Arch Linux:** in this folder run `makepkg -si`.
+**Arch Linux:** put the `PKGBUILD` in an empty folder and run `makepkg -si` there.
+It downloads the newest version from this repository (a `-git` package).
 
-**Anywhere else:** copy `info` and `__init__.py` into
+**Anywhere else:** copy `info`, `__init__.py` and the `translations` folder into
 `~/.local/share/puddletag/plugins/apple_music/`.
 
 Then in puddletag: *Edit → Preferences → Plugins*, tick **Apple Music**, and restart puddletag.
 The source shows up in the *Tag Sources* panel; its settings are under the configure button next to it.
+
+## Translations
+
+The plugin speaks the language puddletag runs in, when it has a translation for it.
+Translations are Qt Linguist files in `translations/`: `apple_music_pl.ts` (Polish) and its compiled `apple_music_pl.qm`.
+
+To add a language, e.g. German:
+
+1. Copy `apple_music_pl.ts` to `apple_music_de.ts` and change `language="pl_PL"` to `language="de_DE"` at its top.
+2. Translate it in Qt Linguist, then *File → Release As…* `apple_music_de.qm`.
+3. Send both files as a pull request.
+
+After changing texts in `__init__.py`, refresh the `.ts` files with
+`pyside6-lupdate __init__.py -no-obsolete -ts translations/apple_music_pl.ts` (or `lupdate`).
 
 ## Note
 
