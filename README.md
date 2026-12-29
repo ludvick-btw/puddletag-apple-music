@@ -21,7 +21,7 @@ The source shows up in the *Tag Sources* panel; its settings are under the confi
 
 ## Translations
 
-The plugin speaks the language puddletag runs in, when it has a translation for it.
+**New translations are very welcome!** The plugin speaks the language puddletag runs in, when it has a translation for it.
 Translations are Qt Linguist files in `translations/`: `apple_music_pl.ts` (Polish) and its compiled `apple_music_pl.qm`.
 
 To add a language, e.g. German:
