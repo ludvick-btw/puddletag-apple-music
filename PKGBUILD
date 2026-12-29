@@ -1,4 +1,4 @@
-# Maintainer: ludvick-btw
+# Maintainer: Tomasz 'Ludvick' Niedzielski <ludvick@archlabs>
 pkgname=puddletag-apple-music-git
 _name=puddletag-apple-music
 pkgver=0
