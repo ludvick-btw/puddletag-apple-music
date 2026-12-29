@@ -192,6 +192,7 @@ def album_info(item):
         'itunes_album_id': str(item['collectionId']),
         '#album_id': item['collectionId'],
         '#artwork': item.get('artworkUrl100', ''),
+        '#tracks': item.get('trackCount', 0),
     }
     if item.get('collectionViewUrl'):
         info['#extrainfo'] = ('Apple Music', item['collectionViewUrl'])
@@ -207,6 +208,26 @@ def track_info(item):
         '__length': strlength(item['trackTimeMillis'] // 1000) if item.get('trackTimeMillis') else '',
     }
     return {k: v for k, v in track.items() if v}
+
+
+def _same(a, b):
+    return ' '.join(a.casefold().split()) == ' '.join(b.casefold().split())
+
+
+def best_matches(results, album, artist, files):
+    """Apple also returns other albums of the artist (Live, Deluxe,
+    Singles...). When some carry exactly the album's name, keep only the
+    best of them, so that puddletag can retrieve it automatically: the one
+    with as many tracks as there are files, else the first."""
+    if not album:
+        return results
+    same = [r for r in results if _same(r[0].get('album', ''), album)]
+    if artist:
+        same = [r for r in same if _same(r[0].get('artist', ''), artist)] or same
+    if not same:
+        return results
+    sized = [r for r in same if files and r[0].get('#tracks') == files]
+    return (sized or same)[:1]
 
 
 class AppleMusic:
@@ -256,13 +277,15 @@ class AppleMusic:
         return self._search(text.strip())
 
     def search(self, album, artists):
+        files = 0
         if hasattr(artists, 'keys'):
+            files = sum(len(f) for f in artists.values())
             artists = list(artists.keys())
         artist = artists[0] if len(artists) == 1 else ''
         term = f'{artist} {album}'.strip()
         if not term:
             raise RetrievalError(QCoreApplication.translate('Apple Music plugin', 'Album or artist required.'))
-        return self._search(term)
+        return best_matches(self._search(term), album, artist, files)
 
     def retrieve(self, info):
         params = {'id': info['#album_id'], 'entity': 'song', 'country': self.country}
