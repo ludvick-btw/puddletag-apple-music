@@ -15,7 +15,7 @@ A [puddletag](https://github.com/puddletag/puddletag) plugin: **Apple Music** as
 **Anywhere else:** copy `info` and `__init__.py` into
 `~/.local/share/puddletag/plugins/apple_music/`.
 
-Then in puddletag: *Edit → Preferences → Plugins*, tick **Apple Music covers**, and restart puddletag.
+Then in puddletag: *Edit → Preferences → Plugins*, tick **Apple Music**, and restart puddletag.
 The source shows up in the *Tag Sources* panel; its settings are under the configure button next to it.
 
 ## Note

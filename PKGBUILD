@@ -1,8 +1,8 @@
 # Maintainer: ludvick-btw
 pkgname=puddletag-apple-music
-pkgver=0.3
+pkgver=0.3.1
 pkgrel=1
-pkgdesc="puddletag plugin: Apple Music (iTunes) tag source with covers in a chosen size"
+pkgdesc="puddletag plugin: Apple Music (iTunes) tag source - album tags, track lists and covers in a chosen size"
 arch=('any')
 url="https://github.com/ludvick-btw/puddletag-apple-music"
 license=('GPL-3.0-or-later')
