@@ -364,62 +364,67 @@
         <translation>ID albumu w Apple</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="208"/>
+        <location filename="../__init__.py" line="217"/>
         <source>Apple Music is busy, trying again in %s seconds.</source>
         <translation>Apple Music jest zajęte, ponowna próba za %s s.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="217"/>
+        <location filename="../__init__.py" line="226"/>
         <source>Apple Music&apos;s reply couldn&apos;t be read.</source>
         <translation>Nie udało się odczytać odpowiedzi Apple Music.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="281"/>
+        <location filename="../__init__.py" line="290"/>
         <source>&lt;p&gt;Searches Apple Music by artist and album.&lt;/p&gt;&lt;p&gt;Type &lt;b&gt;artist;album&lt;/b&gt;, or any words, to search by hand.&lt;/p&gt;</source>
         <translation>&lt;p&gt;Wyszukuje w Apple Music według wykonawcy i albumu.&lt;/p&gt;&lt;p&gt;Aby szukać ręcznie, wpisz &lt;b&gt;wykonawca;album&lt;/b&gt; albo dowolne słowa.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="291"/>
+        <location filename="../__init__.py" line="300"/>
         <source>Retrieve cover</source>
         <translation>Pobieraj okładkę</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="292"/>
+        <location filename="../__init__.py" line="301"/>
         <source>Cover size in pixels (10000 = the largest Apple has)</source>
         <translation>Rozmiar okładki w pikselach (10000 = największa, jaką ma Apple)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="293"/>
+        <location filename="../__init__.py" line="302"/>
         <source>Store country</source>
         <translation>Kraj sklepu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="294"/>
+        <location filename="../__init__.py" line="303"/>
         <source>Cover format (PNG is about 3 times larger)</source>
         <translation>Format okładki (PNG jest około 3 razy większy)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="296"/>
+        <location filename="../__init__.py" line="304"/>
+        <source>Cover only, no tags</source>
+        <translation>Tylko okładka, bez tagów</translation>
+    </message>
+    <message>
+        <location filename="../__init__.py" line="306"/>
         <source>Don&apos;t change: %s</source>
         <translation>Nie zmieniaj: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="318"/>
+        <location filename="../__init__.py" line="330"/>
         <source>Searching Apple Music for %s</source>
         <translation>Wyszukiwanie w Apple Music: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="339"/>
+        <location filename="../__init__.py" line="351"/>
         <source>Album or artist required.</source>
         <translation>Potrzebny jest album albo wykonawca.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="350"/>
+        <location filename="../__init__.py" line="362"/>
         <source>Retrieving cover: %s</source>
         <translation>Pobieranie okładki: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="355"/>
+        <location filename="../__init__.py" line="367"/>
         <source>Error retrieving cover: %s</source>
         <translation>Błąd pobierania okładki: %s</translation>
     </message>
