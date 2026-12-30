@@ -164,6 +164,7 @@ FIELDS = [
     ('itunes_album_id', QT_TRANSLATE_NOOP('Apple Music plugin', 'Apple album ID')),
 ]
 FIELD_NAMES = [f[0] for f in FIELDS]
+COVER = '__image'
 
 
 def protect(fields, protected):
@@ -180,8 +181,16 @@ def protect(fields, protected):
     return ['~' + skipped[0]] + skipped[1:] if skipped else []
 
 
-def protect_in_window(protected):
-    """Puts the protected fields in the Tag Sources window's Fields box.
+def fields_to_write(fields, protected, cover_only):
+    """The Fields box's list for the settings: the cover alone, or all but
+    the protected fields."""
+    if cover_only:
+        return [COVER]
+    return protect([] if fields == [COVER] else fields, protected)
+
+
+def set_fields_in_window(protected, cover_only):
+    """Puts the fields to write in the Tag Sources window's Fields box.
     puddletag leaves those fields out itself, after it has matched the
     tracks to the files, which needs the artist, title and track."""
     from puddlestuff.mainwin.tagsources import FieldsEdit
@@ -189,7 +198,7 @@ def protect_in_window(protected):
     window = plugins.status['dialogs'].get('Tag Sources')
     edit = window.findChild(FieldsEdit) if window is not None else None
     if edit is not None:
-        edit.setTags(protect(edit.tags(), protected))
+        edit.setTags(fields_to_write(edit.tags(), protected, cover_only))
 
 
 def country_labels():
@@ -292,10 +301,11 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover only, no tags'), CHECKBOX, False, 'Cover only'],
         ]
         label = QCoreApplication.translate('Apple Music plugin', "Don't change: %s")
         self.preferences += [[label % translate(name), CHECKBOX, False, f'Keep {field}'] for field, name in FIELDS]
-        self.protected = None  # Unknown until the saved settings are applied.
+        self.written = None  # (protected fields, cover only), unknown until the saved settings are applied.
 
     def applyPrefs(self, args):
         self.get_cover = bool(args[0])
@@ -307,12 +317,14 @@ class AppleMusic:
         else:
             self.country = CODES[int(country)] if 0 <= int(country) < len(CODES) else 'us'
         self.ext = FORMATS[int(args[3])] if len(args) > 3 else 'jpg'
-        protected = [f for f, keep in zip(FIELD_NAMES, args[4:]) if keep]
+        cover_only = bool(args[4])
+        self.get_cover = self.get_cover or cover_only
+        written = ([f for f, keep in zip(FIELD_NAMES, args[5:]) if keep], cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed tick may change what the user typed.
-        if self.protected is not None and protected != self.protected:
-            protect_in_window(protected)
-        self.protected = protected
+        if self.written is not None and written != self.written:
+            set_fields_in_window(*written)
+        self.written = written
 
     def _search(self, term):
         write_log(QCoreApplication.translate('Apple Music plugin', 'Searching Apple Music for %s'), term)
