@@ -9,6 +9,7 @@ import re
 import time
 import urllib.parse
 
+from puddlestuff import plugins
 from puddlestuff.puddleobjects import PuddleConfig, language_locale, saved_language
 from puddlestuff.audioinfo import get_mime, strlength
 from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX
@@ -149,6 +150,48 @@ COUNTRIES = [
 CODES = [c[0] for c in COUNTRIES]
 
 
+# The fields the settings can protect, with the names shown there.
+FIELDS = [
+    ('title', QT_TRANSLATE_NOOP('Apple Music plugin', 'title')),
+    ('artist', QT_TRANSLATE_NOOP('Apple Music plugin', 'artist')),
+    ('album', QT_TRANSLATE_NOOP('Apple Music plugin', 'album')),
+    ('albumartist', QT_TRANSLATE_NOOP('Apple Music plugin', 'album artist')),
+    ('year', QT_TRANSLATE_NOOP('Apple Music plugin', 'year')),
+    ('genre', QT_TRANSLATE_NOOP('Apple Music plugin', 'genre')),
+    ('track', QT_TRANSLATE_NOOP('Apple Music plugin', 'track number')),
+    ('discnumber', QT_TRANSLATE_NOOP('Apple Music plugin', 'disc number')),
+    ('copyright', QT_TRANSLATE_NOOP('Apple Music plugin', 'copyright')),
+    ('itunes_album_id', QT_TRANSLATE_NOOP('Apple Music plugin', 'Apple album ID')),
+]
+FIELD_NAMES = [f[0] for f in FIELDS]
+
+
+def protect(fields, protected):
+    """The Fields box's list, changed so that the protected fields aren't
+    written. '~' first in the list means: all but these."""
+    if fields and not fields[0].startswith('~'):
+        left = [f for f in fields if f not in protected]
+        if left:
+            return left
+        # None left, and an empty list would mean every field.
+        fields = []
+    others = [f.lstrip('~').strip() for f in fields]
+    skipped = [f for f in others if f and f not in FIELD_NAMES] + list(protected)
+    return ['~' + skipped[0]] + skipped[1:] if skipped else []
+
+
+def protect_in_window(protected):
+    """Puts the protected fields in the Tag Sources window's Fields box.
+    puddletag leaves those fields out itself, after it has matched the
+    tracks to the files, which needs the artist, title and track."""
+    from puddlestuff.mainwin.tagsources import FieldsEdit
+
+    window = plugins.status['dialogs'].get('Tag Sources')
+    edit = window.findChild(FieldsEdit) if window is not None else None
+    if edit is not None:
+        edit.setTags(protect(edit.tags(), protected))
+
+
 def country_labels():
     return [f'{code} – {translate(name)}' for code, name in COUNTRIES]
 
@@ -250,6 +293,9 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
         ]
+        label = QCoreApplication.translate('Apple Music plugin', "Don't change: %s")
+        self.preferences += [[label % translate(name), CHECKBOX, False, f'Keep {field}'] for field, name in FIELDS]
+        self.protected = None  # Unknown until the saved settings are applied.
 
     def applyPrefs(self, args):
         self.get_cover = bool(args[0])
@@ -261,6 +307,12 @@ class AppleMusic:
         else:
             self.country = CODES[int(country)] if 0 <= int(country) < len(CODES) else 'us'
         self.ext = FORMATS[int(args[3])] if len(args) > 3 else 'jpg'
+        protected = [f for f, keep in zip(FIELD_NAMES, args[4:]) if keep]
+        # puddletag saves the Fields box itself, so at start there's nothing
+        # to do; later, only a changed tick may change what the user typed.
+        if self.protected is not None and protected != self.protected:
+            protect_in_window(protected)
+        self.protected = protected
 
     def _search(self, term):
         write_log(QCoreApplication.translate('Apple Music plugin', 'Searching Apple Music for %s'), term)
