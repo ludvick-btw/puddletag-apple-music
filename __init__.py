@@ -12,11 +12,12 @@ import urllib.parse
 from puddlestuff import plugins
 from puddlestuff.puddleobjects import PuddleConfig, language_locale, saved_language
 from puddlestuff.audioinfo import get_mime, strlength
-from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX
+from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX, TEXT
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
 import os
 
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, QTranslator
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTranslator
+from PyQt6.QtWidgets import QGridLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
 LOOKUP_URL = 'https://itunes.apple.com/lookup?'
@@ -201,6 +202,109 @@ def set_fields_in_window(protected, cover_only):
         edit.setTags(fields_to_write(edit.tags(), protected, cover_only))
 
 
+SKIPPED = 'Skipped fields'  # The name the setting is saved under.
+
+
+def field_list(text):
+    """The known fields in a comma-separated list, in FIELDS' order."""
+    names = [f.strip() for f in text.split(',')]
+    return [f for f in FIELD_NAMES if f in names]
+
+
+def old_ticks():
+    """The fields ticked in versions 0.6 and 0.7, which had a tick for each:
+    the setting's value until it's first saved."""
+    from puddlestuff.mainwin.tagsources import TAGSOURCE_CONFIG
+
+    config = PuddleConfig(TAGSOURCE_CONFIG)
+    return [f for f in FIELD_NAMES if config.get(AppleMusic.name, f'Keep {f}', False)]
+
+
+class FieldPicker(QWidget):
+    """Two lists of fields: those to change and those to skip. A click moves
+    a field to the other list, and so do the buttons between them. The skipped
+    fields are kept in edit, the text box puddletag reads the setting from."""
+
+    def __init__(self, edit, parent=None):
+        super().__init__(parent)
+        self._edit = edit
+        self.changed, self.skipped = QListWidget(), QListWidget()
+        buttons = QVBoxLayout()
+        buttons.addStretch()
+        for text, tip, slot in [
+            ('>', QCoreApplication.translate('Apple Music plugin', 'Skip this field'), lambda: self._move_current(self.changed)),
+            ('>>', QCoreApplication.translate('Apple Music plugin', 'Skip all fields'), lambda: self._show(FIELD_NAMES)),
+            ('<', QCoreApplication.translate('Apple Music plugin', 'Change this field'), lambda: self._move_current(self.skipped)),
+            ('<<', QCoreApplication.translate('Apple Music plugin', 'Change all fields'), lambda: self._show([])),
+        ]:
+            button = QPushButton(text)
+            button.setToolTip(tip)
+            button.setAutoDefault(False)
+            button.setFixedWidth(button.fontMetrics().horizontalAdvance('>>') + 24)
+            button.clicked.connect(slot)
+            buttons.addWidget(button)
+        buttons.addStretch()
+        layout = QGridLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Changed fields')), 0, 0)
+        layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Skipped fields')), 0, 2)
+        layout.addWidget(self.changed, 1, 0)
+        layout.addLayout(buttons, 1, 1)
+        layout.addWidget(self.skipped, 1, 2)
+        for fields in (self.changed, self.skipped):
+            fields.itemClicked.connect(self._move)
+            # Room for every field without scrolling.
+            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELDS))
+        self._show(field_list(edit.text()))
+
+    def _show(self, skipped):
+        for fields in (self.changed, self.skipped):
+            fields.clear()
+        for field, name in FIELDS:
+            item = QListWidgetItem(translate(name), self.skipped if field in skipped else self.changed)
+            item.setData(Qt.ItemDataRole.UserRole, field)
+        self._edit.setText(', '.join(f for f in FIELD_NAMES if f in skipped))
+
+    def _move(self, item):
+        source, row = item.listWidget(), item.listWidget().row(item)
+        field = item.data(Qt.ItemDataRole.UserRole)
+        # The other fields skipped, and this one too unless it was.
+        self._show([f for f in FIELD_NAMES if (f in field_list(self._edit.text())) != (f == field)])
+        source.setCurrentRow(min(row, source.count() - 1))
+
+    def _move_current(self, fields):
+        item = fields.currentItem() or fields.item(0)
+        if item is not None:
+            self._move(item)
+
+
+def use_field_picker():
+    """puddletag's settings window has only ticks, lists and text boxes:
+    in this source's, the picker takes the place of the text box."""
+    from puddlestuff.mainwin import tagsources
+
+    if hasattr(tagsources.SimpleDialog, 'field_picker'):
+        return
+
+    class SettingsWindow(tagsources.SimpleDialog):
+        field_picker = None
+
+        def __init__(self, title, controls, parent=None):
+            super().__init__(title, controls, parent)
+            if title != AppleMusic.name or controls[-1][-1] != SKIPPED:
+                return
+            edit = self.findChildren(QLineEdit)[-1]
+            for label in self.findChildren(QLabel):
+                if label.buddy() is edit:
+                    label.hide()
+            edit.hide()
+            # Above OK and Cancel, and the stretch under them.
+            self.field_picker = FieldPicker(edit, self)
+            self.layout().insertWidget(self.layout().count() - 2, self.field_picker)
+
+    tagsources.SimpleDialog = SettingsWindow
+
+
 def country_labels():
     return [f'{code} – {translate(name)}' for code, name in COUNTRIES]
 
@@ -297,31 +401,32 @@ class AppleMusic:
         self.country = 'us'
         self.ext = 'jpg'
         self.preferences = [
-            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
-            [QCoreApplication.translate('Apple Music plugin', 'Cover only, no tags'), CHECKBOX, False, 'Cover only'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve only the cover, no tags'), CHECKBOX, False, 'Cover only'],
         ]
-        label = QCoreApplication.translate('Apple Music plugin', "Don't change: %s")
-        self.preferences += [[label % translate(name), CHECKBOX, False, f'Keep {field}'] for field, name in FIELDS]
+        self.preferences.append(
+            [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED]
+        )
+        use_field_picker()
         self.written = None  # (protected fields, cover only), unknown until the saved settings are applied.
 
     def applyPrefs(self, args):
-        self.get_cover = bool(args[0])
-        self.size = int(args[1])
-        country = args[2]
+        self.size = int(args[0])
+        country = args[1]
         # Version 0.2 saved the country as typed text.
         if isinstance(country, str) and not country.isdigit():
             self.country = country.strip().lower() or 'us'
         else:
             self.country = CODES[int(country)] if 0 <= int(country) < len(CODES) else 'us'
-        self.ext = FORMATS[int(args[3])] if len(args) > 3 else 'jpg'
+        self.ext = FORMATS[int(args[2])]
         cover_only = bool(args[4])
-        self.get_cover = self.get_cover or cover_only
-        written = ([f for f, keep in zip(FIELD_NAMES, args[5:]) if keep], cover_only)
+        self.get_cover = bool(args[3]) or cover_only
+        written = (field_list(args[5]), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
-        # to do; later, only a changed tick may change what the user typed.
+        # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
             set_fields_in_window(*written)
         self.written = written
