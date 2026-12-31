@@ -16,8 +16,8 @@ from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX, TEXT
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
 import os
 
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTranslator
-from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTimer, QTranslator
+from PyQt6.QtWidgets import QCheckBox, QMessageBox, QGridLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
 LOOKUP_URL = 'https://itunes.apple.com/lookup?'
@@ -424,6 +424,38 @@ def _get(url, params):
 
 FORMATS = ['jpg', 'png']
 
+# Letter case for the text fields, as in puddletag's Case conversion.
+CASES = [
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'As Apple Music has it'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Mixed Case'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Sentence case'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'lower case'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'UPPER CASE'),
+]
+CASE_FIELDS = ['title', 'album', 'artist', 'albumartist']
+
+
+def change_case(text, case):
+    """Text in one of CASES, by its index. Mixed Case only raises the first
+    letter of each word and leaves the others, so AC/DC stays AC/DC."""
+    if case == 1:
+        return re.sub(r'(^|[\s(\[{"/-])(\w)', lambda m: m.group(1) + m.group(2).upper(), text)
+    if case == 2:
+        start = re.search(r'\w', text)
+        if start is None:
+            return text
+        i = start.start()
+        return text[:i] + text[i].upper() + text[i + 1 :].lower()
+    if case == 3:
+        return text.lower()
+    if case == 4:
+        return text.upper()
+    return text
+
+
+def with_case(info, case):
+    return {k: change_case(v, case) if k in CASE_FIELDS and isinstance(v, str) else v for k, v in info.items()}
+
 
 def cover_url(small_url, size, ext='jpg'):
     return re.sub(r'/\d+x\d+[^/]*\.(jpg|png|webp)$', f'/{size}x{size}bb.{ext}', small_url)
@@ -505,10 +537,22 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Write the number of tracks to tracktotal and totaltracks'), CHECKBOX, False, 'Track total'],
         )
         self.write_total = False
+        self.preferences.extend([
+            [QCoreApplication.translate('Apple Music plugin', 'Letter case of titles, albums and artists'), COMBO,
+             [[QCoreApplication.translate('Apple Music plugin', c) for c in CASES], 0], 'Letter case'],
+            [QCoreApplication.translate('Apple Music plugin', 'After saving, offer to rename the album folder when its name differs'), CHECKBOX, False, 'Rename folder'],
+            [QCoreApplication.translate('Apple Music plugin', 'Album folder name'), TEXT, '%year% %album%', 'Folder pattern'],
+        ])
+        self.case = 0
+        self.rename_folder = False
+        self.folder_pattern = '%year% %album%'
+        self.watcher = FolderWatcher(self)
         self.preferences.append(
             [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED]
         )
         use_field_picker()
+        # The file table exists once puddletag's window is up.
+        QTimer.singleShot(0, self.watcher.connect)
         self.written = None  # (protected fields, cover only), unknown until the saved settings are applied.
 
     def applyPrefs(self, args):
@@ -523,7 +567,10 @@ class AppleMusic:
         cover_only = bool(args[4])
         self.get_cover = bool(args[3]) or cover_only
         self.write_total = bool(args[5])
-        written = (list(dict.fromkeys(field_list(args[6]) + hidden_written_fields())), cover_only)
+        self.case = int(args[6]) if 0 <= int(args[6]) < len(CASES) else 0
+        self.rename_folder = bool(args[7])
+        self.folder_pattern = str(args[8]).strip() or '%year% %album%'
+        written = (list(dict.fromkeys(field_list(args[9]) + hidden_written_fields())), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
@@ -533,7 +580,7 @@ class AppleMusic:
     def _search(self, term):
         write_log(QCoreApplication.translate('Apple Music plugin', 'Searching Apple Music for %s'), term)
         params = {'term': term, 'entity': 'album', 'country': self.country, 'limit': 25}
-        return [(album_info(item), []) for item in _get(SEARCH_URL, params) if 'collectionId' in item]
+        return [(with_case(album_info(item), self.case), []) for item in _get(SEARCH_URL, params) if 'collectionId' in item]
 
     def keyword_search(self, text):
         try:
@@ -558,13 +605,13 @@ class AppleMusic:
     def retrieve(self, info):
         params = {'id': info['#album_id'], 'entity': 'song', 'country': self.country}
         results = _get(LOOKUP_URL, params)
-        tracks = [track_info(z) for z in results if z.get('wrapperType') == 'track']
+        tracks = [with_case(track_info(z), self.case) for z in results if z.get('wrapperType') == 'track']
         tracks.sort(key=lambda t: (int(t.get('discnumber', 1)), int(t.get('track', 0))))
         for track in tracks:
             total = track.pop('#tracktotal', '')
             if self.write_total and total:
                 track['tracktotal'] = track['totaltracks'] = total
-        info = dict(info)
+        info = with_case(dict(info), self.case)
         if self.get_cover and info.get('#artwork'):
             url = cover_url(info['#artwork'], self.size, self.ext)
             write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
@@ -573,7 +620,88 @@ class AppleMusic:
                 info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
             except RetrievalError as e:
                 write_log(QCoreApplication.translate('Apple Music plugin', 'Error retrieving cover: %s'), e)
+        if self.rename_folder and info.get('album'):
+            self.watcher.expect(info)
         return info, tracks
+
+
+class FolderWatcher:
+    """After the tags Apple Music retrieved are saved, offers to rename the
+    folder of the selected files when its name differs from the pattern.
+    Saving ends the preview mode just before puddletag writes the files, so
+    the check waits a little until the files hold the retrieved album."""
+
+    def __init__(self, source):
+        self.source = source
+        self.album = None
+        self.tries = 0
+        self.timer = None
+        self.connected = False
+
+    def expect(self, info):
+        # Called in the search thread: only plain values are kept here.
+        self.album = info.get('album')
+
+    def connect(self):
+        if self.connected:
+            return
+        table = plugins.status.get('table')
+        if table is None:
+            return
+        table.previewModeChanged.connect(self.preview_mode_changed)
+        self.timer = QTimer()
+        self.timer.setInterval(300)
+        self.timer.timeout.connect(self.check)
+        self.connected = True
+
+    def preview_mode_changed(self, on):
+        if not on and self.album and self.source.rename_folder:
+            self.tries = 0
+            self.timer.start()
+
+    def check(self):
+        self.tries += 1
+        files = plugins.status.get('selectedfiles') or []
+        dirs = {f.dirpath for f in files}
+        saved = files and all(f.get('album') == [self.album] or f.get('album') == self.album for f in files)
+        if not saved:
+            if self.tries >= 30:  # About ten seconds: the preview was cleared, not saved.
+                self.timer.stop()
+                self.album = None
+            return
+        self.timer.stop()
+        self.album = None
+        if len(dirs) != 1:
+            return
+        from puddlestuff.functions import tag_to_filename
+
+        new = tag_to_filename(self.source.folder_pattern, files[0], files[0], False, {}, True)
+        old = files[0].dirpath
+        if not new:
+            return
+        new_name = os.path.basename(str(new).rstrip('/'))
+        old_name = os.path.basename(str(old).rstrip('/'))
+        if not new_name or new_name == old_name:
+            return
+        answer = QMessageBox.question(
+            None,
+            QCoreApplication.translate('Apple Music plugin', 'Rename album folder'),
+            QCoreApplication.translate(
+                'Apple Music plugin', 'The folder is named <b>%1</b>, but by its tags it should be <b>%2</b>. Rename it?'
+            ).replace('%1', html_escape(old_name)).replace('%2', html_escape(new_name)),
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            from puddlestuff import findfunc
+            from puddlestuff.mainwin.funcs import run_func
+
+            func = findfunc.Function('tag_dir')
+            func.args = [self.source.folder_pattern]
+            func.tag = ['__dirpath_unused']  # tag_dir ignores it, as puddletag's own Rename Directories.
+            run_func(files, func)
+
+
+def html_escape(text):
+    return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 
 tagsources = [AppleMusic]
