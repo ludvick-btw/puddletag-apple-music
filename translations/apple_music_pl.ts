@@ -314,107 +314,112 @@
         <translation>Nowa Zelandia</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="262"/>
-        <source>Show the fields whose names begin with %s_</source>
-        <translation>Pokazuj pola, których nazwy zaczynają się od %s_</translation>
-    </message>
-    <message>
-        <location filename="../__init__.py" line="269"/>
+        <location filename="../__init__.py" line="290"/>
         <source>Skip this field</source>
         <translation>Pomiń to pole</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="270"/>
+        <location filename="../__init__.py" line="291"/>
         <source>Skip all fields</source>
         <translation>Pomiń wszystkie pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="271"/>
+        <location filename="../__init__.py" line="292"/>
         <source>Change this field</source>
         <translation>Zmieniaj to pole</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="272"/>
+        <location filename="../__init__.py" line="293"/>
         <source>Change all fields</source>
         <translation>Zmieniaj wszystkie pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="284"/>
+        <location filename="../__init__.py" line="305"/>
         <source>Show in the lists the fields of:</source>
         <translation>Pokazuj na listach pola z:</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="286"/>
+        <location filename="../__init__.py" line="307"/>
         <source>Changed fields</source>
         <translation>Zmieniane pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="287"/>
+        <location filename="../__init__.py" line="308"/>
         <source>Skipped fields</source>
         <translation>Pomijane pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="379"/>
+        <location filename="../__init__.py" line="400"/>
         <source>Apple Music is busy, trying again in %s seconds.</source>
         <translation>Apple Music jest zajęte, ponowna próba za %s s.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="388"/>
+        <location filename="../__init__.py" line="409"/>
         <source>Apple Music&apos;s reply couldn&apos;t be read.</source>
         <translation>Nie udało się odczytać odpowiedzi Apple Music.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="452"/>
+        <location filename="../__init__.py" line="475"/>
         <source>&lt;p&gt;Searches Apple Music by artist and album.&lt;/p&gt;&lt;p&gt;Type &lt;b&gt;artist;album&lt;/b&gt;, or any words, to search by hand.&lt;/p&gt;</source>
         <translation>&lt;p&gt;Wyszukuje w Apple Music według wykonawcy i albumu.&lt;/p&gt;&lt;p&gt;Aby szukać ręcznie, wpisz &lt;b&gt;wykonawca;album&lt;/b&gt; albo dowolne słowa.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="465"/>
+        <location filename="../__init__.py" line="488"/>
         <source>Retrieve cover</source>
         <translation>Pobieraj okładkę</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="462"/>
+        <location filename="../__init__.py" line="485"/>
         <source>Cover size in pixels (10000 = the largest Apple has)</source>
         <translation>Rozmiar okładki w pikselach (10000 = największa, jaką ma Apple)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="463"/>
+        <location filename="../__init__.py" line="283"/>
+        <source>Show the fields whose names begin with %s</source>
+        <translation>Pokazuj pola, których nazwy zaczynają się od %s</translation>
+    </message>
+    <message>
+        <location filename="../__init__.py" line="486"/>
         <source>Store country</source>
         <translation>Kraj sklepu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="464"/>
+        <location filename="../__init__.py" line="487"/>
         <source>Cover format (PNG is about 3 times larger)</source>
         <translation>Format okładki (PNG jest około 3 razy większy)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="466"/>
+        <location filename="../__init__.py" line="489"/>
         <source>Retrieve only the cover, no tags</source>
         <translation>Pobieraj tylko okładkę, bez tagów</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="469"/>
+        <location filename="../__init__.py" line="492"/>
+        <source>Write the number of tracks to tracktotal and totaltracks</source>
+        <translation>Zapisuj liczbę utworów do tracktotal i totaltracks</translation>
+    </message>
+    <message>
+        <location filename="../__init__.py" line="496"/>
         <source>Fields to skip</source>
         <translation>Pola do pominięcia</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="493"/>
+        <location filename="../__init__.py" line="521"/>
         <source>Searching Apple Music for %s</source>
         <translation>Wyszukiwanie w Apple Music: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="514"/>
+        <location filename="../__init__.py" line="542"/>
         <source>Album or artist required.</source>
         <translation>Potrzebny jest album albo wykonawca.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="525"/>
+        <location filename="../__init__.py" line="557"/>
         <source>Retrieving cover: %s</source>
         <translation>Pobieranie okładki: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="530"/>
+        <location filename="../__init__.py" line="562"/>
         <source>Error retrieving cover: %s</source>
         <translation>Błąd pobierania okładki: %s</translation>
     </message>

@@ -4,6 +4,7 @@ A [puddletag](https://github.com/puddletag/puddletag) plugin: **Apple Music** as
 
 - Searches Apple Music (the public iTunes Search API, no key or account needed) by artist and album.
 - Retrieves album tags (album, artist, album artist, year, genre, copyright) and the track list.
+- Optionally writes the number of tracks on the disc to both `tracktotal` and `totaltracks` (programs differ in which one they read).
 - Retrieves the front cover **in the size you choose** (100–10000 px; 10000 gives the largest Apple has), as JPEG or PNG.
 - Store country chosen from a list.
 - Fields you don't want changed (year, genre...) can be moved to the *Skipped fields* list in the settings; they go into the *Fields* box of the *Tag Sources* panel, e.g. `~year, genre`. Mass Tagging uses its own profile's fields.

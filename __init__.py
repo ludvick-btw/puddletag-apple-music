@@ -155,6 +155,7 @@ CODES = [c[0] for c in COUNTRIES]
 # as everywhere in puddletag: these are the names to type in the Fields box.
 FIELD_NAMES = [
     'title', 'artist', 'album', 'albumartist', 'year', 'genre', 'track', 'discnumber', 'copyright', 'itunes_album_id',
+    'tracktotal', 'totaltracks',
 ]
 COVER = '__image'
 
@@ -166,14 +167,34 @@ def all_fields():
     return FIELD_NAMES + sorted(others.difference(FIELD_NAMES))
 
 
+# Services whose fields are often written without an underscore,
+# like accurateripcount or itunescomposersortorder.
+KNOWN_PREFIXES = [
+    'accuraterip', 'acoustid', 'bandcamp', 'beatport', 'discogs', 'deezer',
+    'itunes', 'lastfm', 'musicbrainz', 'replaygain', 'spotify',
+]
+
+
+def group_of(field):
+    """The group a field belongs to: a known service its name begins with,
+    else the part of the name before the first underscore or space."""
+    name = field.lower()
+    for prefix in KNOWN_PREFIXES:
+        if name.startswith(prefix) and name != prefix:
+            return prefix
+    match = re.match(r'([^_ ]+)[_ ].', name)
+    return match.group(1) if match else None
+
+
 def field_groups(fields):
-    """Fields that share the part of the name before the first underscore,
-    like discogs_genre and discogs_label, at least three to a group. The
-    fields this source writes are never in a group, so they can't be hidden."""
+    """Fields of the same group, like discogs_genre and discogs_label, at
+    least three to a group. The fields this source writes are never in a
+    group, so they can't be hidden."""
     groups = {}
     for field in fields:
-        if '_' in field and field not in FIELD_NAMES:
-            groups.setdefault(field.split('_', 1)[0], []).append(field)
+        group = group_of(field)
+        if group and field not in FIELD_NAMES:
+            groups.setdefault(group, []).append(field)
     return {name: members for name, members in sorted(groups.items()) if len(members) >= 3}
 
 
@@ -259,7 +280,7 @@ class FieldPicker(QWidget):
         ticks = QGridLayout()
         for number, (name, members) in enumerate(self._groups.items()):
             tick = QCheckBox(f'{name} ({len(members)})')
-            tick.setToolTip(QCoreApplication.translate('Apple Music plugin', 'Show the fields whose names begin with %s_') % name)
+            tick.setToolTip(QCoreApplication.translate('Apple Music plugin', 'Show the fields whose names begin with %s') % name)
             tick.setChecked(name not in self._hidden)
             tick.toggled.connect(lambda on, name=name: self._show_group(name, on))
             ticks.addWidget(tick, number // 4, number % 4)
@@ -291,7 +312,7 @@ class FieldPicker(QWidget):
         for fields in (self.changed, self.skipped):
             fields.itemClicked.connect(self._move)
             # Room for the fields this source writes without scrolling.
-            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELD_NAMES))
+            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * 10)
             # Wide enough for the longest field name, so nothing is cut off.
             longest = max((fields.fontMetrics().horizontalAdvance(f) for f in self._fields), default=0)
             fields.setMinimumWidth(longest + fields.verticalScrollBar().sizeHint().width() + 24)
@@ -419,6 +440,8 @@ def track_info(item):
         'artist': item.get('artistName', ''),
         'track': str(item.get('trackNumber', '')),
         'discnumber': str(item.get('discNumber', '')),
+        # Tracks on this disc, written to both fields when the user asks for it.
+        '#tracktotal': str(item.get('trackCount', '')),
         '__length': strlength(item['trackTimeMillis'] // 1000) if item.get('trackTimeMillis') else '',
     }
     return {k: v for k, v in track.items() if v}
@@ -466,6 +489,10 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Retrieve only the cover, no tags'), CHECKBOX, False, 'Cover only'],
         ]
         self.preferences.append(
+            [QCoreApplication.translate('Apple Music plugin', 'Write the number of tracks to tracktotal and totaltracks'), CHECKBOX, False, 'Track total'],
+        )
+        self.write_total = False
+        self.preferences.append(
             [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED]
         )
         use_field_picker()
@@ -482,7 +509,8 @@ class AppleMusic:
         self.ext = FORMATS[int(args[2])]
         cover_only = bool(args[4])
         self.get_cover = bool(args[3]) or cover_only
-        written = (field_list(args[5]), cover_only)
+        self.write_total = bool(args[5])
+        written = (field_list(args[6]), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
@@ -519,6 +547,10 @@ class AppleMusic:
         results = _get(LOOKUP_URL, params)
         tracks = [track_info(z) for z in results if z.get('wrapperType') == 'track']
         tracks.sort(key=lambda t: (int(t.get('discnumber', 1)), int(t.get('track', 0))))
+        for track in tracks:
+            total = track.pop('#tracktotal', '')
+            if self.write_total and total:
+                track['tracktotal'] = track['totaltracks'] = total
         info = dict(info)
         if self.get_cover and info.get('#artwork'):
             url = cover_url(info['#artwork'], self.size, self.ext)
