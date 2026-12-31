@@ -166,14 +166,34 @@ def all_fields():
     return FIELD_NAMES + sorted(others.difference(FIELD_NAMES))
 
 
+# Services whose fields are often written without an underscore,
+# like accurateripcount or itunescomposersortorder.
+KNOWN_PREFIXES = [
+    'accuraterip', 'acoustid', 'bandcamp', 'beatport', 'discogs', 'deezer',
+    'itunes', 'lastfm', 'musicbrainz', 'replaygain', 'spotify',
+]
+
+
+def group_of(field):
+    """The group a field belongs to: a known service its name begins with,
+    else the part of the name before the first underscore or space."""
+    name = field.lower()
+    for prefix in KNOWN_PREFIXES:
+        if name.startswith(prefix) and name != prefix:
+            return prefix
+    match = re.match(r'([^_ ]+)[_ ].', name)
+    return match.group(1) if match else None
+
+
 def field_groups(fields):
-    """Fields that share the part of the name before the first underscore,
-    like discogs_genre and discogs_label, at least three to a group. The
-    fields this source writes are never in a group, so they can't be hidden."""
+    """Fields of the same group, like discogs_genre and discogs_label, at
+    least three to a group. The fields this source writes are never in a
+    group, so they can't be hidden."""
     groups = {}
     for field in fields:
-        if '_' in field and field not in FIELD_NAMES:
-            groups.setdefault(field.split('_', 1)[0], []).append(field)
+        group = group_of(field)
+        if group and field not in FIELD_NAMES:
+            groups.setdefault(group, []).append(field)
     return {name: members for name, members in sorted(groups.items()) if len(members) >= 3}
 
 
@@ -259,7 +279,7 @@ class FieldPicker(QWidget):
         ticks = QGridLayout()
         for number, (name, members) in enumerate(self._groups.items()):
             tick = QCheckBox(f'{name} ({len(members)})')
-            tick.setToolTip(QCoreApplication.translate('Apple Music plugin', 'Show the fields whose names begin with %s_') % name)
+            tick.setToolTip(QCoreApplication.translate('Apple Music plugin', 'Show the fields whose names begin with %s') % name)
             tick.setChecked(name not in self._hidden)
             tick.toggled.connect(lambda on, name=name: self._show_group(name, on))
             ticks.addWidget(tick, number // 4, number % 4)
