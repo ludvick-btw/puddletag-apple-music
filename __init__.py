@@ -258,6 +258,10 @@ class FieldPicker(QWidget):
             fields.itemClicked.connect(self._move)
             # Room for the fields this source writes without scrolling.
             fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELD_NAMES))
+            # Wide enough for the longest field name, so nothing is cut off.
+            longest = max((fields.fontMetrics().horizontalAdvance(f) for f in self._fields), default=0)
+            fields.setMinimumWidth(longest + fields.verticalScrollBar().sizeHint().width() + 24)
+            fields.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._show(skipped)
 
     def _show(self, skipped):
