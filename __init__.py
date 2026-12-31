@@ -16,8 +16,8 @@ from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX, TEXT
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
 import os
 
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTranslator
-from PyQt6.QtWidgets import QGridLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, QTranslator
+from PyQt6.QtWidgets import QGridLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
 LOOKUP_URL = 'https://itunes.apple.com/lookup?'
@@ -151,20 +151,11 @@ COUNTRIES = [
 CODES = [c[0] for c in COUNTRIES]
 
 
-# The fields the settings can protect, with the names shown there.
-FIELDS = [
-    ('title', QT_TRANSLATE_NOOP('Apple Music plugin', 'title')),
-    ('artist', QT_TRANSLATE_NOOP('Apple Music plugin', 'artist')),
-    ('album', QT_TRANSLATE_NOOP('Apple Music plugin', 'album')),
-    ('albumartist', QT_TRANSLATE_NOOP('Apple Music plugin', 'album artist')),
-    ('year', QT_TRANSLATE_NOOP('Apple Music plugin', 'year')),
-    ('genre', QT_TRANSLATE_NOOP('Apple Music plugin', 'genre')),
-    ('track', QT_TRANSLATE_NOOP('Apple Music plugin', 'track number')),
-    ('discnumber', QT_TRANSLATE_NOOP('Apple Music plugin', 'disc number')),
-    ('copyright', QT_TRANSLATE_NOOP('Apple Music plugin', 'copyright')),
-    ('itunes_album_id', QT_TRANSLATE_NOOP('Apple Music plugin', 'Apple album ID')),
+# The fields the settings can protect. They're shown as they are, untranslated,
+# as everywhere in puddletag: these are the names to type in the Fields box.
+FIELD_NAMES = [
+    'title', 'artist', 'album', 'albumartist', 'year', 'genre', 'track', 'discnumber', 'copyright', 'itunes_album_id',
 ]
-FIELD_NAMES = [f[0] for f in FIELDS]
 COVER = '__image'
 
 
@@ -206,7 +197,7 @@ SKIPPED = 'Skipped fields'  # The name the setting is saved under.
 
 
 def field_list(text):
-    """The known fields in a comma-separated list, in FIELDS' order."""
+    """The known fields in a comma-separated list, in FIELD_NAMES' order."""
     names = [f.strip() for f in text.split(',')]
     return [f for f in FIELD_NAMES if f in names]
 
@@ -254,20 +245,19 @@ class FieldPicker(QWidget):
         for fields in (self.changed, self.skipped):
             fields.itemClicked.connect(self._move)
             # Room for every field without scrolling.
-            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELDS))
+            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELD_NAMES))
         self._show(field_list(edit.text()))
 
     def _show(self, skipped):
         for fields in (self.changed, self.skipped):
             fields.clear()
-        for field, name in FIELDS:
-            item = QListWidgetItem(translate(name), self.skipped if field in skipped else self.changed)
-            item.setData(Qt.ItemDataRole.UserRole, field)
+        for field in FIELD_NAMES:
+            (self.skipped if field in skipped else self.changed).addItem(field)
         self._edit.setText(', '.join(f for f in FIELD_NAMES if f in skipped))
 
     def _move(self, item):
         source, row = item.listWidget(), item.listWidget().row(item)
-        field = item.data(Qt.ItemDataRole.UserRole)
+        field = item.text()
         # The other fields skipped, and this one too unless it was.
         self._show([f for f in FIELD_NAMES if (f in field_list(self._edit.text())) != (f == field)])
         source.setCurrentRow(min(row, source.count() - 1))
