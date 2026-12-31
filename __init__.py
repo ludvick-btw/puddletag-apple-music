@@ -17,7 +17,7 @@ from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, wr
 import os
 
 from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTranslator
-from PyQt6.QtWidgets import QGridLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
 LOOKUP_URL = 'https://itunes.apple.com/lookup?'
@@ -166,6 +166,28 @@ def all_fields():
     return FIELD_NAMES + sorted(others.difference(FIELD_NAMES))
 
 
+def field_groups(fields):
+    """Fields that share the part of the name before the first underscore,
+    like discogs_genre and discogs_label, at least three to a group. The
+    fields this source writes are never in a group, so they can't be hidden."""
+    groups = {}
+    for field in fields:
+        if '_' in field and field not in FIELD_NAMES:
+            groups.setdefault(field.split('_', 1)[0], []).append(field)
+    return {name: members for name, members in sorted(groups.items()) if len(members) >= 3}
+
+
+def hidden_groups():
+    groups = PuddleConfig().get('apple_music', 'hidden_groups', [])
+    if isinstance(groups, str):
+        groups = [groups]
+    return [g for g in groups if isinstance(g, str) and g]
+
+
+def set_hidden_groups(groups):
+    PuddleConfig().set('apple_music', 'hidden_groups', sorted(groups))
+
+
 def protect(fields, protected):
     """The Fields box's list, changed so that the protected fields aren't
     written. '~' first in the list means: all but these."""
@@ -231,12 +253,21 @@ class FieldPicker(QWidget):
         self._edit = edit
         skipped = field_list(edit.text())
         self._fields = list(dict.fromkeys(all_fields() + skipped))
+        self._groups = field_groups(self._fields)
+        self._hidden = set(hidden_groups()) & set(self._groups)
         self.changed, self.skipped = QListWidget(), QListWidget()
+        ticks = QGridLayout()
+        for number, (name, members) in enumerate(self._groups.items()):
+            tick = QCheckBox(f'{name} ({len(members)})')
+            tick.setToolTip(QCoreApplication.translate('Apple Music plugin', 'Show the fields whose names begin with %s_') % name)
+            tick.setChecked(name not in self._hidden)
+            tick.toggled.connect(lambda on, name=name: self._show_group(name, on))
+            ticks.addWidget(tick, number // 4, number % 4)
         buttons = QVBoxLayout()
         buttons.addStretch()
         for text, tip, slot in [
             ('>', QCoreApplication.translate('Apple Music plugin', 'Skip this field'), lambda: self._move_current(self.changed)),
-            ('>>', QCoreApplication.translate('Apple Music plugin', 'Skip all fields'), lambda: self._show(self._fields)),
+            ('>>', QCoreApplication.translate('Apple Music plugin', 'Skip all fields'), lambda: self._show(self._skipped() | (set(self._fields) - self._hidden_fields()))),
             ('<', QCoreApplication.translate('Apple Music plugin', 'Change this field'), lambda: self._move_current(self.skipped)),
             ('<<', QCoreApplication.translate('Apple Music plugin', 'Change all fields'), lambda: self._show([])),
         ]:
@@ -249,11 +280,14 @@ class FieldPicker(QWidget):
         buttons.addStretch()
         layout = QGridLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Changed fields')), 0, 0)
-        layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Skipped fields')), 0, 2)
-        layout.addWidget(self.changed, 1, 0)
-        layout.addLayout(buttons, 1, 1)
-        layout.addWidget(self.skipped, 1, 2)
+        if self._groups:
+            layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Show in the lists the fields of:')), 0, 0, 1, 3)
+            layout.addLayout(ticks, 1, 0, 1, 3)
+        layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Changed fields')), 2, 0)
+        layout.addWidget(QLabel(QCoreApplication.translate('Apple Music plugin', 'Skipped fields')), 2, 2)
+        layout.addWidget(self.changed, 3, 0)
+        layout.addLayout(buttons, 3, 1)
+        layout.addWidget(self.skipped, 3, 2)
         for fields in (self.changed, self.skipped):
             fields.itemClicked.connect(self._move)
             # Room for the fields this source writes without scrolling.
@@ -264,9 +298,22 @@ class FieldPicker(QWidget):
             fields.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._show(skipped)
 
+    def _hidden_fields(self):
+        return {f for name in self._hidden for f in self._groups[name]}
+
+    def _show_group(self, name, shown):
+        (self._hidden.discard if shown else self._hidden.add)(name)
+        set_hidden_groups(self._hidden)
+        self._show(self._skipped())
+
+    def _skipped(self):
+        return {self.skipped.item(i).text() for i in range(self.skipped.count())}
+
     def _show(self, skipped):
+        hidden = self._hidden_fields()
         for fields, names in (
-            (self.changed, [f for f in self._fields if f not in skipped]),
+            # A hidden field still shows while it is skipped, so no skip is out of sight.
+            (self.changed, [f for f in self._fields if f not in skipped and f not in hidden]),
             (self.skipped, [f for f in self._fields if f in skipped]),
         ):
             scrolled = fields.verticalScrollBar().value()
@@ -278,10 +325,10 @@ class FieldPicker(QWidget):
     def _move(self, item):
         source, row, field = item.listWidget(), item.listWidget().row(item), item.text()
         target = self.skipped if source is self.changed else self.changed
-        skipped = {self.skipped.item(i).text() for i in range(self.skipped.count())}
-        self._show(skipped ^ {field})
+        self._show(self._skipped() ^ {field})
         source.setCurrentRow(min(row, source.count() - 1))
-        target.scrollToItem(target.findItems(field, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchCaseSensitive)[0])
+        for item in target.findItems(field, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchCaseSensitive):
+            target.scrollToItem(item)
 
     def _move_current(self, fields):
         item = fields.currentItem() or fields.item(0)
