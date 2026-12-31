@@ -409,29 +409,29 @@
         <translation>&lt;p&gt;Wyszukuje w Apple Music według wykonawcy i albumu.&lt;/p&gt;&lt;p&gt;Aby szukać ręcznie, wpisz &lt;b&gt;wykonawca;album&lt;/b&gt; albo dowolne słowa.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="404"/>
+        <location filename="../__init__.py" line="407"/>
         <source>Retrieve cover</source>
         <translation>Pobieraj okładkę</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="405"/>
+        <location filename="../__init__.py" line="404"/>
         <source>Cover size in pixels (10000 = the largest Apple has)</source>
         <translation>Rozmiar okładki w pikselach (10000 = największa, jaką ma Apple)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="406"/>
+        <location filename="../__init__.py" line="405"/>
         <source>Store country</source>
         <translation>Kraj sklepu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="407"/>
+        <location filename="../__init__.py" line="406"/>
         <source>Cover format (PNG is about 3 times larger)</source>
         <translation>Format okładki (PNG jest około 3 razy większy)</translation>
     </message>
     <message>
         <location filename="../__init__.py" line="408"/>
-        <source>Cover only, no tags</source>
-        <translation>Tylko okładka, bez tagów</translation>
+        <source>Retrieve only the cover, no tags</source>
+        <translation>Pobieraj tylko okładkę, bez tagów</translation>
     </message>
     <message>
         <location filename="../__init__.py" line="411"/>
@@ -439,22 +439,22 @@
         <translation>Pola do pominięcia</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="436"/>
+        <location filename="../__init__.py" line="435"/>
         <source>Searching Apple Music for %s</source>
         <translation>Wyszukiwanie w Apple Music: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="457"/>
+        <location filename="../__init__.py" line="456"/>
         <source>Album or artist required.</source>
         <translation>Potrzebny jest album albo wykonawca.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="468"/>
+        <location filename="../__init__.py" line="467"/>
         <source>Retrieving cover: %s</source>
         <translation>Pobieranie okładki: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="473"/>
+        <location filename="../__init__.py" line="472"/>
         <source>Error retrieving cover: %s</source>
         <translation>Błąd pobierania okładki: %s</translation>
     </message>

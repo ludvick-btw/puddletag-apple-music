@@ -401,11 +401,11 @@ class AppleMusic:
         self.country = 'us'
         self.ext = 'jpg'
         self.preferences = [
-            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
-            [QCoreApplication.translate('Apple Music plugin', 'Cover only, no tags'), CHECKBOX, False, 'Cover only'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve only the cover, no tags'), CHECKBOX, False, 'Cover only'],
         ]
         self.preferences.append(
             [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED]
@@ -414,17 +414,16 @@ class AppleMusic:
         self.written = None  # (protected fields, cover only), unknown until the saved settings are applied.
 
     def applyPrefs(self, args):
-        self.get_cover = bool(args[0])
-        self.size = int(args[1])
-        country = args[2]
+        self.size = int(args[0])
+        country = args[1]
         # Version 0.2 saved the country as typed text.
         if isinstance(country, str) and not country.isdigit():
             self.country = country.strip().lower() or 'us'
         else:
             self.country = CODES[int(country)] if 0 <= int(country) < len(CODES) else 'us'
-        self.ext = FORMATS[int(args[3])] if len(args) > 3 else 'jpg'
+        self.ext = FORMATS[int(args[2])]
         cover_only = bool(args[4])
-        self.get_cover = self.get_cover or cover_only
+        self.get_cover = bool(args[3]) or cover_only
         written = (field_list(args[5]), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
