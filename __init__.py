@@ -435,6 +435,13 @@ CASES = [
 ]
 CASE_FIELDS = ['title', 'album', 'artist', 'albumartist']
 
+# Where the cover goes.
+COVER_PLACES = [
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'In the music files'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'As a file in the album folder'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Both'),
+]
+
 
 def change_case(text, case):
     """Text in one of CASES, by its index. Mixed Case only raises the first
@@ -560,7 +567,12 @@ class AppleMusic:
              [[QCoreApplication.translate('Apple Music plugin', c) for c in CASES], 0], 'Letter case'],
             [QCoreApplication.translate('Apple Music plugin', 'After saving, offer to rename the album folder when its name differs'), CHECKBOX, False, 'Rename folder'],
             [QCoreApplication.translate('Apple Music plugin', 'Album folder name'), TEXT, '%year% %album%', 'Folder pattern'],
+            [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
+             [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
         ])
+        self.cover_place = 0
+        self.cover_file = 'cover'
         self.case = 0
         self.rename_folder = False
         self.folder_pattern = '%year% %album%'
@@ -588,7 +600,9 @@ class AppleMusic:
         self.case = int(args[6]) if 0 <= int(args[6]) < len(CASES) else 0
         self.rename_folder = bool(args[7])
         self.folder_pattern = str(args[8]).strip() or '%year% %album%'
-        written = (list(dict.fromkeys(field_list(args[9]) + hidden_written_fields())), cover_only)
+        self.cover_place = int(args[9]) if 0 <= int(args[9]) < len(COVER_PLACES) else 0
+        self.cover_file = safe_file_name(str(args[10])) or 'cover'
+        written = (list(dict.fromkeys(field_list(args[11]) + hidden_written_fields())), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
@@ -638,35 +652,42 @@ class AppleMusic:
             if self.write_total and total:
                 track['tracktotal'] = track['totaltracks'] = total
         info = with_case(dict(info), self.case)
+        cover = None
         if self.get_cover and info.get('#artwork'):
             url = cover_url(info['#artwork'], self.size, self.ext)
             write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
             try:
                 data = _fetch(url)
-                info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
+                if self.cover_place in (0, 2):
+                    info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
+                if self.cover_place in (1, 2):
+                    cover = (f'{self.cover_file}.{self.ext}', data)
             except RetrievalError as e:
                 write_log(QCoreApplication.translate('Apple Music plugin', 'Error retrieving cover: %s'), e)
-        if self.rename_folder and info.get('album'):
-            self.watcher.expect(info)
+        if (self.rename_folder or cover) and info.get('album'):
+            self.watcher.expect(info, cover)
         return info, tracks
 
 
 class FolderWatcher:
-    """After the tags Apple Music retrieved are saved, offers to rename the
-    folder of the selected files when its name differs from the pattern.
+    """After the tags Apple Music retrieved are saved, writes the cover file
+    into the album folder if asked to, and offers to rename the folder of the
+    selected files when its name differs from the pattern.
     Saving ends the preview mode just before puddletag writes the files, so
     the check waits a little until the files hold the retrieved album."""
 
     def __init__(self, source):
         self.source = source
         self.album = None
+        self.cover = None  # (file name, data) to write into the album folder.
         self.tries = 0
         self.timer = None
         self.connected = False
 
-    def expect(self, info):
+    def expect(self, info, cover=None):
         # Called in the search thread: only plain values are kept here.
         self.album = info.get('album')
+        self.cover = cover
 
     def connect(self):
         if self.connected:
@@ -681,7 +702,7 @@ class FolderWatcher:
         self.connected = True
 
     def preview_mode_changed(self, on):
-        if not on and self.album and self.source.rename_folder:
+        if not on and self.album and (self.source.rename_folder or self.cover):
             self.tries = 0
             self.timer.start()
 
@@ -690,14 +711,23 @@ class FolderWatcher:
         files = plugins.status['selectedfiles'] or []
         dirs = {f.dirpath for f in files}
         saved = files and all(f.get('album') == [self.album] or f.get('album') == self.album for f in files)
+        # A skipped album field never changes: give the saving a moment.
+        if files and not saved and 'album' in (self.source.written or ([], False))[0]:
+            saved = self.tries >= 3
         if not saved:
             if self.tries >= 30:  # About ten seconds: the preview was cleared, not saved.
                 self.timer.stop()
-                self.album = None
+                self.album = self.cover = None
             return
         self.timer.stop()
         self.album = None
+        cover, self.cover = self.cover, None
         if len(dirs) != 1:
+            return
+        if cover:
+            # Before the folder may be renamed: the file moves with it.
+            write_cover_file(files[0].dirpath, *cover)
+        if not self.source.rename_folder:
             return
         from puddlestuff.functions import tag_to_filename
 
@@ -724,6 +754,21 @@ class FolderWatcher:
             func.args = [self.source.folder_pattern]
             func.tag = ['__dirpath_unused']  # tag_dir ignores it, as puddletag's own Rename Directories.
             run_func(files, func)
+
+
+def write_cover_file(folder, name, data):
+    path = os.path.join(str(folder), name)
+    try:
+        with open(path, 'wb') as cover:
+            cover.write(data)
+        write_log(QCoreApplication.translate('Apple Music plugin', 'Cover saved as %s'), path)
+    except OSError as e:
+        write_log(QCoreApplication.translate('Apple Music plugin', 'Error saving the cover: %s'), str(e))
+
+
+def safe_file_name(text):
+    """A file name without folders or characters most file systems refuse."""
+    return re.sub(r'[\\/:*?"<>|]', '', text).strip().strip('.')
 
 
 def html_escape(text):
