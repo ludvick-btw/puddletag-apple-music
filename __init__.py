@@ -155,6 +155,7 @@ CODES = [c[0] for c in COUNTRIES]
 # as everywhere in puddletag: these are the names to type in the Fields box.
 FIELD_NAMES = [
     'title', 'artist', 'album', 'albumartist', 'year', 'genre', 'track', 'discnumber', 'copyright', 'itunes_album_id',
+    'tracktotal', 'totaltracks',
 ]
 COVER = '__image'
 
@@ -311,7 +312,7 @@ class FieldPicker(QWidget):
         for fields in (self.changed, self.skipped):
             fields.itemClicked.connect(self._move)
             # Room for the fields this source writes without scrolling.
-            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELD_NAMES))
+            fields.setMinimumHeight((fields.fontMetrics().height() + 6) * 10)
             # Wide enough for the longest field name, so nothing is cut off.
             longest = max((fields.fontMetrics().horizontalAdvance(f) for f in self._fields), default=0)
             fields.setMinimumWidth(longest + fields.verticalScrollBar().sizeHint().width() + 24)
@@ -439,6 +440,8 @@ def track_info(item):
         'artist': item.get('artistName', ''),
         'track': str(item.get('trackNumber', '')),
         'discnumber': str(item.get('discNumber', '')),
+        # Tracks on this disc, written to both fields when the user asks for it.
+        '#tracktotal': str(item.get('trackCount', '')),
         '__length': strlength(item['trackTimeMillis'] // 1000) if item.get('trackTimeMillis') else '',
     }
     return {k: v for k, v in track.items() if v}
@@ -486,6 +489,10 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Retrieve only the cover, no tags'), CHECKBOX, False, 'Cover only'],
         ]
         self.preferences.append(
+            [QCoreApplication.translate('Apple Music plugin', 'Write the number of tracks to tracktotal and totaltracks'), CHECKBOX, False, 'Track total'],
+        )
+        self.write_total = False
+        self.preferences.append(
             [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED]
         )
         use_field_picker()
@@ -502,7 +509,8 @@ class AppleMusic:
         self.ext = FORMATS[int(args[2])]
         cover_only = bool(args[4])
         self.get_cover = bool(args[3]) or cover_only
-        written = (field_list(args[5]), cover_only)
+        self.write_total = bool(args[5])
+        written = (field_list(args[6]), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
@@ -539,6 +547,10 @@ class AppleMusic:
         results = _get(LOOKUP_URL, params)
         tracks = [track_info(z) for z in results if z.get('wrapperType') == 'track']
         tracks.sort(key=lambda t: (int(t.get('discnumber', 1)), int(t.get('track', 0))))
+        for track in tracks:
+            total = track.pop('#tracktotal', '')
+            if self.write_total and total:
+                track['tracktotal'] = track['totaltracks'] = total
         info = dict(info)
         if self.get_cover and info.get('#artwork'):
             url = cover_url(info['#artwork'], self.size, self.ext)
