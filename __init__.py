@@ -10,13 +10,13 @@ import time
 import urllib.parse
 
 from puddlestuff import plugins
-from puddlestuff.puddleobjects import PuddleConfig, language_locale, saved_language
+from puddlestuff.puddleobjects import PuddleConfig, gettaglist, language_locale, saved_language
 from puddlestuff.audioinfo import get_mime, strlength
 from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX, TEXT
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
 import os
 
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, QTranslator
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTranslator
 from PyQt6.QtWidgets import QGridLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
@@ -151,12 +151,19 @@ COUNTRIES = [
 CODES = [c[0] for c in COUNTRIES]
 
 
-# The fields the settings can protect. They're shown as they are, untranslated,
+# The fields this source writes. Field names are shown as they are, untranslated,
 # as everywhere in puddletag: these are the names to type in the Fields box.
 FIELD_NAMES = [
     'title', 'artist', 'album', 'albumartist', 'year', 'genre', 'track', 'discnumber', 'copyright', 'itunes_album_id',
 ]
 COVER = '__image'
+
+
+def all_fields():
+    """The fields the settings list: those this source writes, then the rest of
+    puddletag's own list, which includes the names the user added to it."""
+    others = {f for f in gettaglist() if f and not f.startswith('__') and ',' not in f}
+    return FIELD_NAMES + sorted(others.difference(FIELD_NAMES))
 
 
 def protect(fields, protected):
@@ -169,7 +176,8 @@ def protect(fields, protected):
         # None left, and an empty list would mean every field.
         fields = []
     others = [f.lstrip('~').strip() for f in fields]
-    skipped = [f for f in others if f and f not in FIELD_NAMES] + list(protected)
+    known = all_fields()
+    skipped = [f for f in others if f and f not in known] + list(protected)
     return ['~' + skipped[0]] + skipped[1:] if skipped else []
 
 
@@ -197,9 +205,11 @@ SKIPPED = 'Skipped fields'  # The name the setting is saved under.
 
 
 def field_list(text):
-    """The known fields in a comma-separated list, in FIELD_NAMES' order."""
-    names = [f.strip() for f in text.split(',')]
-    return [f for f in FIELD_NAMES if f in names]
+    """The fields in a comma-separated list, in all_fields' order. One that has
+    left puddletag's list since stays."""
+    names = [f.strip() for f in text.split(',') if f.strip()]
+    known = all_fields()
+    return [f for f in known if f in names] + [f for f in dict.fromkeys(names) if f not in known]
 
 
 def old_ticks():
@@ -219,12 +229,14 @@ class FieldPicker(QWidget):
     def __init__(self, edit, parent=None):
         super().__init__(parent)
         self._edit = edit
+        skipped = field_list(edit.text())
+        self._fields = list(dict.fromkeys(all_fields() + skipped))
         self.changed, self.skipped = QListWidget(), QListWidget()
         buttons = QVBoxLayout()
         buttons.addStretch()
         for text, tip, slot in [
             ('>', QCoreApplication.translate('Apple Music plugin', 'Skip this field'), lambda: self._move_current(self.changed)),
-            ('>>', QCoreApplication.translate('Apple Music plugin', 'Skip all fields'), lambda: self._show(FIELD_NAMES)),
+            ('>>', QCoreApplication.translate('Apple Music plugin', 'Skip all fields'), lambda: self._show(self._fields)),
             ('<', QCoreApplication.translate('Apple Music plugin', 'Change this field'), lambda: self._move_current(self.skipped)),
             ('<<', QCoreApplication.translate('Apple Music plugin', 'Change all fields'), lambda: self._show([])),
         ]:
@@ -244,23 +256,28 @@ class FieldPicker(QWidget):
         layout.addWidget(self.skipped, 1, 2)
         for fields in (self.changed, self.skipped):
             fields.itemClicked.connect(self._move)
-            # Room for every field without scrolling.
+            # Room for the fields this source writes without scrolling.
             fields.setMinimumHeight((fields.fontMetrics().height() + 6) * len(FIELD_NAMES))
-        self._show(field_list(edit.text()))
+        self._show(skipped)
 
     def _show(self, skipped):
-        for fields in (self.changed, self.skipped):
+        for fields, names in (
+            (self.changed, [f for f in self._fields if f not in skipped]),
+            (self.skipped, [f for f in self._fields if f in skipped]),
+        ):
+            scrolled = fields.verticalScrollBar().value()
             fields.clear()
-        for field in FIELD_NAMES:
-            (self.skipped if field in skipped else self.changed).addItem(field)
-        self._edit.setText(', '.join(f for f in FIELD_NAMES if f in skipped))
+            fields.addItems(names)
+            fields.verticalScrollBar().setValue(scrolled)
+        self._edit.setText(', '.join(f for f in self._fields if f in skipped))
 
     def _move(self, item):
-        source, row = item.listWidget(), item.listWidget().row(item)
-        field = item.text()
-        # The other fields skipped, and this one too unless it was.
-        self._show([f for f in FIELD_NAMES if (f in field_list(self._edit.text())) != (f == field)])
+        source, row, field = item.listWidget(), item.listWidget().row(item), item.text()
+        target = self.skipped if source is self.changed else self.changed
+        skipped = {self.skipped.item(i).text() for i in range(self.skipped.count())}
+        self._show(skipped ^ {field})
         source.setCurrentRow(min(row, source.count() - 1))
+        target.scrollToItem(target.findItems(field, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchCaseSensitive)[0])
 
     def _move_current(self, fields):
         item = fields.currentItem() or fields.item(0)
