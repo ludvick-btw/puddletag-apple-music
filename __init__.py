@@ -188,12 +188,12 @@ def group_of(field):
 
 def field_groups(fields):
     """Fields of the same group, like discogs_genre and discogs_label, at
-    least three to a group. The fields this source writes are never in a
-    group, so they can't be hidden."""
+    least three to a group. A field this source writes can be in a group
+    too: hiding the group skips it, so that it isn't written out of sight."""
     groups = {}
     for field in fields:
         group = group_of(field)
-        if group and field not in FIELD_NAMES:
+        if group:
             groups.setdefault(group, []).append(field)
     return {name: members for name, members in sorted(groups.items()) if len(members) >= 3}
 
@@ -203,6 +203,13 @@ def hidden_groups():
     if isinstance(groups, str):
         groups = [groups]
     return [g for g in groups if isinstance(g, str) and g]
+
+
+def hidden_written_fields():
+    """The fields this source writes that are in a hidden group, and so
+    skipped even if the saved list of skipped fields doesn't name them."""
+    hidden = set(hidden_groups())
+    return [f for f in FIELD_NAMES if group_of(f) in hidden]
 
 
 def set_hidden_groups(groups):
@@ -317,6 +324,8 @@ class FieldPicker(QWidget):
             longest = max((fields.fontMetrics().horizontalAdvance(f) for f in self._fields), default=0)
             fields.setMinimumWidth(longest + fields.verticalScrollBar().sizeHint().width() + 24)
             fields.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # A field this source writes in a group hidden before is skipped.
+        skipped = set(skipped) | set(hidden_written_fields())
         self._show(skipped)
 
     def _hidden_fields(self):
@@ -325,7 +334,11 @@ class FieldPicker(QWidget):
     def _show_group(self, name, shown):
         (self._hidden.discard if shown else self._hidden.add)(name)
         set_hidden_groups(self._hidden)
-        self._show(self._skipped())
+        # The fields of the group this source writes: skipped while hidden,
+        # changed again when the group is shown.
+        written = {f for f in self._groups[name] if f in FIELD_NAMES}
+        skipped = self._skipped()
+        self._show(skipped - written if shown else skipped | written)
 
     def _skipped(self):
         return {self.skipped.item(i).text() for i in range(self.skipped.count())}
@@ -510,7 +523,7 @@ class AppleMusic:
         cover_only = bool(args[4])
         self.get_cover = bool(args[3]) or cover_only
         self.write_total = bool(args[5])
-        written = (field_list(args[6]), cover_only)
+        written = (list(dict.fromkeys(field_list(args[6]) + hidden_written_fields())), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
