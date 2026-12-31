@@ -314,97 +314,97 @@
         <translation>Nowa Zelandia</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="226"/>
+        <location filename="../__init__.py" line="238"/>
         <source>Skip this field</source>
         <translation>Pomiń to pole</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="227"/>
+        <location filename="../__init__.py" line="239"/>
         <source>Skip all fields</source>
         <translation>Pomiń wszystkie pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="228"/>
+        <location filename="../__init__.py" line="240"/>
         <source>Change this field</source>
         <translation>Zmieniaj to pole</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="229"/>
+        <location filename="../__init__.py" line="241"/>
         <source>Change all fields</source>
         <translation>Zmieniaj wszystkie pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="240"/>
+        <location filename="../__init__.py" line="252"/>
         <source>Changed fields</source>
         <translation>Zmieniane pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="241"/>
+        <location filename="../__init__.py" line="253"/>
         <source>Skipped fields</source>
         <translation>Pomijane pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="311"/>
+        <location filename="../__init__.py" line="328"/>
         <source>Apple Music is busy, trying again in %s seconds.</source>
         <translation>Apple Music jest zajęte, ponowna próba za %s s.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="320"/>
+        <location filename="../__init__.py" line="337"/>
         <source>Apple Music&apos;s reply couldn&apos;t be read.</source>
         <translation>Nie udało się odczytać odpowiedzi Apple Music.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="384"/>
+        <location filename="../__init__.py" line="401"/>
         <source>&lt;p&gt;Searches Apple Music by artist and album.&lt;/p&gt;&lt;p&gt;Type &lt;b&gt;artist;album&lt;/b&gt;, or any words, to search by hand.&lt;/p&gt;</source>
         <translation>&lt;p&gt;Wyszukuje w Apple Music według wykonawcy i albumu.&lt;/p&gt;&lt;p&gt;Aby szukać ręcznie, wpisz &lt;b&gt;wykonawca;album&lt;/b&gt; albo dowolne słowa.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="397"/>
+        <location filename="../__init__.py" line="414"/>
         <source>Retrieve cover</source>
         <translation>Pobieraj okładkę</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="394"/>
+        <location filename="../__init__.py" line="411"/>
         <source>Cover size in pixels (10000 = the largest Apple has)</source>
         <translation>Rozmiar okładki w pikselach (10000 = największa, jaką ma Apple)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="395"/>
+        <location filename="../__init__.py" line="412"/>
         <source>Store country</source>
         <translation>Kraj sklepu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="396"/>
+        <location filename="../__init__.py" line="413"/>
         <source>Cover format (PNG is about 3 times larger)</source>
         <translation>Format okładki (PNG jest około 3 razy większy)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="398"/>
+        <location filename="../__init__.py" line="415"/>
         <source>Retrieve only the cover, no tags</source>
         <translation>Pobieraj tylko okładkę, bez tagów</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="401"/>
+        <location filename="../__init__.py" line="418"/>
         <source>Fields to skip</source>
         <translation>Pola do pominięcia</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="425"/>
+        <location filename="../__init__.py" line="442"/>
         <source>Searching Apple Music for %s</source>
         <translation>Wyszukiwanie w Apple Music: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="446"/>
+        <location filename="../__init__.py" line="463"/>
         <source>Album or artist required.</source>
         <translation>Potrzebny jest album albo wykonawca.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="457"/>
+        <location filename="../__init__.py" line="474"/>
         <source>Retrieving cover: %s</source>
         <translation>Pobieranie okładki: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="462"/>
+        <location filename="../__init__.py" line="479"/>
         <source>Error retrieving cover: %s</source>
         <translation>Błąd pobierania okładki: %s</translation>
     </message>
