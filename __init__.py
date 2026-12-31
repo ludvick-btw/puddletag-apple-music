@@ -645,7 +645,7 @@ class FolderWatcher:
     def connect(self):
         if self.connected:
             return
-        table = plugins.status.get('table')
+        table = plugins.status['table']
         if table is None:
             return
         table.previewModeChanged.connect(self.preview_mode_changed)
@@ -661,7 +661,7 @@ class FolderWatcher:
 
     def check(self):
         self.tries += 1
-        files = plugins.status.get('selectedfiles') or []
+        files = plugins.status['selectedfiles'] or []
         dirs = {f.dirpath for f in files}
         saved = files and all(f.get('album') == [self.album] or f.get('album') == self.album for f in files)
         if not saved:
