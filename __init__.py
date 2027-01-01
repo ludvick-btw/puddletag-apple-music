@@ -17,7 +17,7 @@ from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX, TEXT
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
 import os
 
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, Qt, QTimer, QTranslator
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, QObject, Qt, QTimer, QTranslator, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QMessageBox, QGridLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
@@ -620,6 +620,8 @@ class AppleMusic:
         self.rename_folder = False
         self.folder_pattern = '%year% %album%'
         self.watcher = FolderWatcher(self)
+        self.cover_writer = CoverWriter()
+        self.cover_only = False
         # The settings window shows them in this order; the 4th item is the
         # name each is saved under, which applyPrefs reads them by.
         self.preferences = [
@@ -662,6 +664,7 @@ class AppleMusic:
             self.country = CODES[index('Store country', len(CODES))] if str(country).isdigit() else 'us'
         self.ext = FORMATS[index('Cover format', len(FORMATS))]
         cover_only = bool(v['Cover only'])
+        self.cover_only = cover_only
         self.get_cover = bool(v['Retrieve cover']) or cover_only
         self.write_total = bool(v['Track total'])
         self.case = index('Letter case', len(CASES))
@@ -751,7 +754,10 @@ class AppleMusic:
                     cover = (f'{self.cover_file}.{self.ext}', data)
             except RetrievalError as e:
                 write_log(QCoreApplication.translate('Apple Music plugin', 'Error retrieving cover: %s'), e)
-        if (self.rename_folder or cover) and info.get('album'):
+        if cover and self.cover_only:
+            # No tags are written, so there's no saving to wait for.
+            self.cover_writer.wanted.emit(*cover)
+        elif (self.rename_folder or cover) and info.get('album'):
             self.watcher.expect(info, cover)
         return info, tracks
 
@@ -844,6 +850,29 @@ class FolderWatcher:
             func.args = [self.source.folder_pattern]
             func.tag = ['__dirpath_unused']  # tag_dir ignores it, as puddletag's own Rename Directories.
             run_func(files, func)
+
+
+class CoverWriter(QObject):
+    """Writes the cover file at once into the folder of the selected files,
+    for Cover only. Made in the main thread: a signal emitted in the search
+    thread runs write() in the main thread."""
+
+    wanted = pyqtSignal(str, bytes)
+
+    def __init__(self):
+        super().__init__()
+        self.wanted.connect(self.write)
+
+    def write(self, name, data):
+        try:
+            files = plugins.status['selectedfiles'] or []
+        except (KeyError, TypeError):
+            files = []
+        dirs = {str(f.dirpath) for f in files}
+        if len(dirs) == 1:
+            write_cover_file(dirs.pop(), name, data)
+        else:
+            write_log(QCoreApplication.translate('Apple Music plugin', 'Select the files of one folder to save the cover file.'))
 
 
 def write_cover_file(folder, name, data):
