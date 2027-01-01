@@ -453,6 +453,7 @@ def arrange_settings(window, names):
         controls[name].toggled.connect(update)
     controls['Cover place'].currentIndexChanged.connect(update)
     controls['Cover format'].currentIndexChanged.connect(update)
+    controls['Cover quality'].toggled.connect(update)
     update()
 
 
@@ -494,11 +495,6 @@ CASES = [
 CASE_FIELDS = ['title', 'album', 'artist', 'albumartist']
 
 # Where the cover goes.
-QUALITIES = [
-    QT_TRANSLATE_NOOP('Apple Music plugin', 'As Apple Music gives it'),
-    QT_TRANSLATE_NOOP('Apple Music plugin', 'Best (quality 100, file about 4 times larger)'),
-]
-
 COVER_PLACES = [
     QT_TRANSLATE_NOOP('Apple Music plugin', 'In the music files'),
     QT_TRANSLATE_NOOP('Apple Music plugin', 'As a file in the album folder'),
@@ -646,8 +642,7 @@ class AppleMusic:
              [[QCoreApplication.translate('Apple Music plugin', c) for c in CASES], 0], 'Letter case'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
-            [QCoreApplication.translate('Apple Music plugin', 'JPEG quality'), COMBO,
-             [[QCoreApplication.translate('Apple Music plugin', q) for q in QUALITIES], 0], 'Cover quality'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve in the highest quality (JPEG 100, file about 4 times larger)'), CHECKBOX, False, 'Cover quality'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
             [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
              [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
@@ -676,7 +671,7 @@ class AppleMusic:
         else:
             self.country = CODES[index('Store country', len(CODES))] if str(country).isdigit() else 'us'
         self.ext = FORMATS[index('Cover format', len(FORMATS))]
-        self.best_cover = index('Cover quality', len(QUALITIES)) == 1
+        self.best_cover = bool(v['Cover quality'])
         cover_only = bool(v['Cover only'])
         self.cover_only = cover_only
         self.get_cover = bool(v['Retrieve cover']) or cover_only

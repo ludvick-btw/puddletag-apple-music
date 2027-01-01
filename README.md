@@ -8,7 +8,7 @@ A [puddletag](https://github.com/puddletag/puddletag) plugin: **Apple Music** as
 - Optionally changes the letter case of titles, albums and artists (e.g. Mixed Case: "Song Of Mohammad").
 - Optionally, after saving, offers to rename the album folder (pattern `%year% %album%` by default) when its name differs.
 - The cover can go into the music files, into a file in the album folder (`cover.jpg` by default), or both.
-- JPEG quality of the cover: as Apple Music gives it, or the best (quality 100, full colour, file about 4 times larger).
+- "Retrieve in the highest quality" tick: the cover as JPEG quality 100 with full colour (file about 4 times larger).
 - Retrieves the front cover **in the size you choose** (100–10000 px; 10000 gives the largest Apple has), as JPEG or PNG.
 - Store country chosen from a list.
 - Fields you don't want changed (year, genre...) can be moved to the *Skipped fields* list in the settings; they go into the *Fields* box of the *Tag Sources* panel, e.g. `~year, genre`. Mass Tagging uses its own profile's fields.
