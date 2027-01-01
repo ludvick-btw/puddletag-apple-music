@@ -535,6 +535,7 @@ def album_info(item):
         'copyright': item.get('copyright', ''),
         'itunes_album_id': str(item['collectionId']),
         '#album_id': item['collectionId'],
+        '#artist_id': item.get('artistId'),
         '#artwork': item.get('artworkUrl100', ''),
         '#tracks': item.get('trackCount', 0),
     }
@@ -579,8 +580,13 @@ def best_matches(results, album, artist, files):
 def similar_album(results, album, artist, files):
     """The artist's album whose name is most like the album's, if one is
     very much like it, as a list of one; else an empty list."""
+    def ratio(a, b):
+        return difflib.SequenceMatcher(None, a.casefold(), b.casefold()).ratio()
+
     def score(r):
-        return difflib.SequenceMatcher(None, r[0].get('album', '').casefold(), album.casefold()).ratio()
+        # Also without what's in brackets: The Final Cut (Remastered).
+        name = r[0].get('album', '')
+        return max(ratio(name, album), ratio(re.sub(r'\s*[(\[].*?[)\]]', '', name).strip(), album))
 
     mine = [r for r in results if _same(r[0].get('artist', ''), artist)]
     scored = [(score(r), r) for r in mine]
@@ -697,11 +703,31 @@ class AppleMusic:
         matches = best_matches(results, album, artist, files)
         if len(matches) == 1 or not (album and artist):
             return matches
-        # No album of that name: perhaps a typo in the tags (Excitre).
-        # Apple finds nothing like it by the misspelt name, so all the
-        # artist's albums are searched for the most similar name.
-        close = similar_album(self._search(artist, 200), album, artist, files)
-        return close or results
+        # No album of that name. Apple's word search leaves some albums out
+        # (Pink Floyd's The Final Cut), and finds nothing by a misspelt name
+        # (Excitre), so the artist's whole discography is looked through:
+        # the album of that name, else the one with a very similar name.
+        albums = self._discography(artist, results)
+        exact = [r for r in best_matches(albums, album, artist, files) if _same(r[0].get('album', ''), album)]
+        return exact[:1] or similar_album(albums, album, artist, files) or results
+
+    def _discography(self, artist, results):
+        ids = [r[0].get('#artist_id') for r in results if _same(r[0].get('artist', ''), artist)]
+        artist_id = next((i for i in ids if i), None)
+        if artist_id is None:
+            params = {'term': artist, 'entity': 'musicArtist', 'country': self.country, 'limit': 5}
+            found = [a for a in _get(SEARCH_URL, params) if _same(a.get('artistName', ''), artist)]
+            if not found:
+                return []
+            artist_id = found[0]['artistId']
+        write_log(QCoreApplication.translate('Apple Music plugin', 'Looking through all albums of %s'), artist)
+        params = {'id': artist_id, 'entity': 'album', 'country': self.country, 'limit': 200}
+        items = _get(LOOKUP_URL, params)
+        return [
+            (with_case(album_info(item), self.case), [])
+            for item in items
+            if item.get('wrapperType') == 'collection' and 'collectionId' in item
+        ]
 
     def retrieve(self, info):
         params = {'id': info['#album_id'], 'entity': 'song', 'country': self.country}
