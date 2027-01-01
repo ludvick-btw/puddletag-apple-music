@@ -4,6 +4,7 @@ Searches albums by artist and album, retrieves their tracks and the cover.
 Apple scales the cover itself: its address ends with the size, e.g.
 500x500bb.jpg. A size larger than the original gives the original."""
 
+import concurrent.futures
 import difflib
 import json
 import re
@@ -463,12 +464,13 @@ def country_labels():
     return [f'{code} – {translate(name)}' for code, name in COUNTRIES]
 
 
-def _fetch(url):
+def _fetch(url, gap=3):
     """Apple answers 403 when it gets too many requests (about 20 a
-    minute): wait and ask again, twice at most."""
+    minute): wait and ask again, twice at most. The gap between requests
+    is for the search; the cover server needs none."""
     for attempt in range(3):
         try:
-            return fetch(url, gap=3)
+            return fetch(url, gap=gap)
         except RetrievalError as e:
             if getattr(e, 'code', None) != 403 or attempt == 2:
                 raise
@@ -754,8 +756,20 @@ class AppleMusic:
         ]
 
     def retrieve(self, info):
+        # The cover is downloaded while the track list is: the time goes
+        # on waiting for the servers, so both wait at once.
+        cover_job = None
+        if self.get_cover and info.get('#artwork'):
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            cover_job = pool.submit(self._cover, info['#artwork'])
+            pool.shutdown(wait=False)
         params = {'id': info['#album_id'], 'entity': 'song', 'country': self.country}
-        results = _get(LOOKUP_URL, params)
+        try:
+            results = _get(LOOKUP_URL, params)
+        except Exception:
+            if cover_job is not None:
+                cover_job.cancel()
+            raise
         tracks = [with_case(track_info(z), self.case) for z in results if z.get('wrapperType') == 'track']
         tracks.sort(key=lambda t: (int(t.get('discnumber', 1)), int(t.get('track', 0))))
         for track in tracks:
@@ -764,27 +778,33 @@ class AppleMusic:
                 track['tracktotal'] = track['totaltracks'] = total
         info = with_case(dict(info), self.case)
         cover = None
-        if self.get_cover and info.get('#artwork'):
-            here = self.cover_level > 0  # Scaled down here, from the original.
-            size = 10000 if here else self.size
-            url = cover_url(info['#artwork'], size, self.ext, self.best_cover)
-            write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
-            try:
-                data = _fetch(url)
-                if here:
-                    data = scale_cover(data, self.size, self.ext, 100, exact=self.cover_level == 2)
-                if self.cover_place in (0, 2):
-                    info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
-                if self.cover_place in (1, 2):
-                    cover = (f'{self.cover_file}.{self.ext}', data)
-            except RetrievalError as e:
-                write_log(QCoreApplication.translate('Apple Music plugin', 'Error retrieving cover: %s'), e)
+        data = cover_job.result() if cover_job is not None else None
+        if data:
+            if self.cover_place in (0, 2):
+                info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
+            if self.cover_place in (1, 2):
+                cover = (f'{self.cover_file}.{self.ext}', data)
         if cover and self.cover_only:
             # No tags are written, so there's no saving to wait for.
             self.cover_writer.wanted.emit(*cover)
         elif (self.rename_folder or cover) and info.get('album'):
             self.watcher.expect(info, cover)
         return info, tracks
+
+    def _cover(self, artwork):
+        """The cover's data as it is to be written, or None."""
+        here = self.cover_level > 0  # Scaled down here, from the original.
+        size = 10000 if here else self.size
+        url = cover_url(artwork, size, self.ext, self.best_cover)
+        write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
+        try:
+            data = _fetch(url, gap=0)
+        except RetrievalError as e:
+            write_log(QCoreApplication.translate('Apple Music plugin', 'Error retrieving cover: %s'), e)
+            return None
+        if here:
+            data = scale_cover(data, self.size, self.ext, 100, exact=self.cover_level == 2)
+        return data
 
 
 class FolderWatcher:
