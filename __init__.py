@@ -17,7 +17,8 @@ from puddlestuff.constants import CHECKBOX, COMBO, SPINBOX, TEXT
 from puddlestuff.tagsources import RetrievalError, fetch, parse_searchstring, write_log
 import os
 
-from PyQt6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QLocale, QObject, Qt, QTimer, QTranslator, pyqtSignal
+from PyQt6.QtCore import QT_TRANSLATE_NOOP, QBuffer, QByteArray, QCoreApplication, QIODevice, QLocale, QObject, Qt, QTimer, QTranslator, pyqtSignal
+from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import QCheckBox, QMessageBox, QGridLayout, QLabel, QLineEdit, QListWidget, QPushButton, QVBoxLayout, QWidget
 
 SEARCH_URL = 'https://itunes.apple.com/search?'
@@ -442,6 +443,7 @@ def arrange_settings(window, names):
         for name in ('Cover size', 'Cover format', 'Cover place'):
             enable(name, cover)
         enable('Cover quality', cover and controls['Cover format'].currentIndex() == 0)
+        enable('Smooth cover', cover)
         enable('Cover file', cover and controls['Cover place'].currentIndex() != 0)
         enable('Track total', tags)
         enable('Letter case', tags)
@@ -620,6 +622,7 @@ class AppleMusic:
         self.country = 'us'
         self.ext = 'jpg'
         self.best_cover = False
+        self.smooth_cover = False
         self.write_total = False
         self.cover_place = 0
         self.cover_file = 'cover'
@@ -643,6 +646,7 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
             [QCoreApplication.translate('Apple Music plugin', 'Retrieve in the highest quality (JPEG 100, file about 4 times larger)'), CHECKBOX, False, 'Cover quality'],
+            [QCoreApplication.translate('Apple Music plugin', 'Scale the cover down here, smoother (as in GIMP; the original is downloaded)'), CHECKBOX, False, 'Smooth cover'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
             [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
              [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
@@ -672,6 +676,7 @@ class AppleMusic:
             self.country = CODES[index('Store country', len(CODES))] if str(country).isdigit() else 'us'
         self.ext = FORMATS[index('Cover format', len(FORMATS))]
         self.best_cover = bool(v['Cover quality'])
+        self.smooth_cover = bool(v['Smooth cover'])
         cover_only = bool(v['Cover only'])
         self.cover_only = cover_only
         self.get_cover = bool(v['Retrieve cover']) or cover_only
@@ -753,10 +758,13 @@ class AppleMusic:
         info = with_case(dict(info), self.case)
         cover = None
         if self.get_cover and info.get('#artwork'):
-            url = cover_url(info['#artwork'], self.size, self.ext, self.best_cover)
+            size = 10000 if self.smooth_cover else self.size
+            url = cover_url(info['#artwork'], size, self.ext, self.best_cover or self.smooth_cover)
             write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
             try:
                 data = _fetch(url)
+                if self.smooth_cover:
+                    data = scale_cover(data, self.size, self.ext, 100 if self.best_cover else 95)
                 if self.cover_place in (0, 2):
                     info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
                 if self.cover_place in (1, 2):
@@ -882,6 +890,26 @@ class CoverWriter(QObject):
             write_cover_file(dirs.pop(), name, data)
         else:
             write_log(QCoreApplication.translate('Apple Music plugin', 'Select the files of one folder to save the cover file.'))
+
+
+def scale_cover(data, size, ext, quality):
+    """The cover scaled down to size with smoothing, as GIMP does; the
+    original when it isn't larger or can't be read. QImage works outside
+    the main thread, so this runs in the search thread."""
+    image = QImage.fromData(data)
+    if image.isNull() or max(image.width(), image.height()) <= size:
+        return data
+    image = image.scaled(
+        size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+    )
+    scaled = QByteArray()
+    buffer = QBuffer(scaled)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    if ext == 'png':
+        ok = image.save(buffer, 'PNG')
+    else:
+        ok = image.convertToFormat(QImage.Format.Format_RGB888).save(buffer, 'JPG', quality)
+    return bytes(scaled) if ok and scaled.size() else data
 
 
 def write_cover_file(folder, name, data):
