@@ -442,8 +442,8 @@ def arrange_settings(window, names):
         enable('Cover only', cover)
         for name in ('Cover size', 'Cover format', 'Cover place'):
             enable(name, cover)
-        enable('Cover quality', cover and controls['Cover format'].currentIndex() == 0)
-        enable('Smooth cover', cover)
+        enable('Cover quality', cover)
+        enable('Cover level', cover and controls['Cover quality'].isChecked())
         enable('Cover file', cover and controls['Cover place'].currentIndex() != 0)
         enable('Track total', tags)
         enable('Letter case', tags)
@@ -497,6 +497,12 @@ CASES = [
 CASE_FIELDS = ['title', 'album', 'artist', 'albumartist']
 
 # Where the cover goes.
+COVER_LEVELS = [
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Fast: quality 100 straight from Apple Music'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Good: scaled down here, smoothly'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Best: scaled down here by exact pixel averaging (slower)'),
+]
+
 COVER_PLACES = [
     QT_TRANSLATE_NOOP('Apple Music plugin', 'In the music files'),
     QT_TRANSLATE_NOOP('Apple Music plugin', 'As a file in the album folder'),
@@ -622,7 +628,7 @@ class AppleMusic:
         self.country = 'us'
         self.ext = 'jpg'
         self.best_cover = False
-        self.smooth_cover = False
+        self.cover_level = 0
         self.write_total = False
         self.cover_place = 0
         self.cover_file = 'cover'
@@ -646,7 +652,8 @@ class AppleMusic:
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
             [QCoreApplication.translate('Apple Music plugin', 'Retrieve in the highest quality (JPEG 100, file about 4 times larger)'), CHECKBOX, False, 'Cover quality'],
-            [QCoreApplication.translate('Apple Music plugin', 'Scale the cover down here, smoother (as in GIMP; the original is downloaded)'), CHECKBOX, False, 'Smooth cover'],
+            [QCoreApplication.translate('Apple Music plugin', 'Highest quality level'), COMBO,
+             [[QCoreApplication.translate('Apple Music plugin', q) for q in COVER_LEVELS], 0], 'Cover level'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
             [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
              [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
@@ -676,7 +683,7 @@ class AppleMusic:
             self.country = CODES[index('Store country', len(CODES))] if str(country).isdigit() else 'us'
         self.ext = FORMATS[index('Cover format', len(FORMATS))]
         self.best_cover = bool(v['Cover quality'])
-        self.smooth_cover = bool(v['Smooth cover'])
+        self.cover_level = index('Cover level', len(COVER_LEVELS)) if self.best_cover else 0
         cover_only = bool(v['Cover only'])
         self.cover_only = cover_only
         self.get_cover = bool(v['Retrieve cover']) or cover_only
@@ -758,13 +765,14 @@ class AppleMusic:
         info = with_case(dict(info), self.case)
         cover = None
         if self.get_cover and info.get('#artwork'):
-            size = 10000 if self.smooth_cover else self.size
-            url = cover_url(info['#artwork'], size, self.ext, self.best_cover or self.smooth_cover)
+            here = self.cover_level > 0  # Scaled down here, from the original.
+            size = 10000 if here else self.size
+            url = cover_url(info['#artwork'], size, self.ext, self.best_cover)
             write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
             try:
                 data = _fetch(url)
-                if self.smooth_cover:
-                    data = scale_cover(data, self.size, self.ext, 100 if self.best_cover else 95)
+                if here:
+                    data = scale_cover(data, self.size, self.ext, 100, exact=self.cover_level == 2)
                 if self.cover_place in (0, 2):
                     info['__image'] = [{'data': data, 'mime': get_mime(data), 'imagetype': FRONT_COVER}]
                 if self.cover_place in (1, 2):
@@ -924,7 +932,7 @@ def box_scale(image, width, height):
     return scaled.copy()  # Its own copy of the pixels, which numpy frees.
 
 
-def scale_cover(data, size, ext, quality):
+def scale_cover(data, size, ext, quality, exact=True):
     """The cover scaled down to size by averaging pixels (or, without numpy,
     Qt's smoothing, close to GIMP's); the
     original when it isn't larger or can't be read. QImage works outside
@@ -933,7 +941,7 @@ def scale_cover(data, size, ext, quality):
     if image.isNull() or max(image.width(), image.height()) <= size:
         return data
     target = image.size().scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio)
-    averaged = box_scale(image, target.width(), target.height())
+    averaged = box_scale(image, target.width(), target.height()) if exact else None
     if averaged is not None:
         image = averaged
     else:
