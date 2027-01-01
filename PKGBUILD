@@ -8,6 +8,7 @@ arch=('any')
 url="https://github.com/ludvick-btw/$_name"
 license=('GPL-3.0-or-later')
 depends=('puddletag' 'python')
+optdepends=('python-numpy: cover scaled down by exact pixel averaging')
 makedepends=('git')
 provides=("$_name")
 conflicts=("$_name")
