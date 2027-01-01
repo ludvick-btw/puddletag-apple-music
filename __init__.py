@@ -441,6 +441,7 @@ def arrange_settings(window, names):
         enable('Cover only', cover)
         for name in ('Cover size', 'Cover format', 'Cover place'):
             enable(name, cover)
+        enable('Cover quality', cover and controls['Cover format'].currentIndex() == 0)
         enable('Cover file', cover and controls['Cover place'].currentIndex() != 0)
         enable('Track total', tags)
         enable('Letter case', tags)
@@ -451,6 +452,7 @@ def arrange_settings(window, names):
     for name in ('Retrieve cover', 'Cover only', 'Rename folder'):
         controls[name].toggled.connect(update)
     controls['Cover place'].currentIndexChanged.connect(update)
+    controls['Cover format'].currentIndexChanged.connect(update)
     update()
 
 
@@ -492,6 +494,11 @@ CASES = [
 CASE_FIELDS = ['title', 'album', 'artist', 'albumartist']
 
 # Where the cover goes.
+QUALITIES = [
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'As Apple Music gives it'),
+    QT_TRANSLATE_NOOP('Apple Music plugin', 'Best (quality 100, file about 4 times larger)'),
+]
+
 COVER_PLACES = [
     QT_TRANSLATE_NOOP('Apple Music plugin', 'In the music files'),
     QT_TRANSLATE_NOOP('Apple Music plugin', 'As a file in the album folder'),
@@ -521,8 +528,11 @@ def with_case(info, case):
     return {k: change_case(v, case) if k in CASE_FIELDS and isinstance(v, str) else v for k, v in info.items()}
 
 
-def cover_url(small_url, size, ext='jpg'):
-    return re.sub(r'/\d+x\d+[^/]*\.(jpg|png|webp)$', f'/{size}x{size}bb.{ext}', small_url)
+def cover_url(small_url, size, ext='jpg', best=False):
+    """best: JPEG quality 100 with full colour (-100 in the name); Apple's own
+    is about quality 94 with colour kept for every second pixel."""
+    quality = '-100' if best and ext == 'jpg' else ''
+    return re.sub(r'/\d+x\d+[^/]*\.(jpg|png|webp)$', f'/{size}x{size}bb{quality}.{ext}', small_url)
 
 
 def album_info(item):
@@ -613,6 +623,7 @@ class AppleMusic:
         self.size = 500
         self.country = 'us'
         self.ext = 'jpg'
+        self.best_cover = False
         self.write_total = False
         self.cover_place = 0
         self.cover_file = 'cover'
@@ -635,6 +646,8 @@ class AppleMusic:
              [[QCoreApplication.translate('Apple Music plugin', c) for c in CASES], 0], 'Letter case'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
+            [QCoreApplication.translate('Apple Music plugin', 'JPEG quality'), COMBO,
+             [[QCoreApplication.translate('Apple Music plugin', q) for q in QUALITIES], 0], 'Cover quality'],
             [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
             [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
              [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
@@ -663,6 +676,7 @@ class AppleMusic:
         else:
             self.country = CODES[index('Store country', len(CODES))] if str(country).isdigit() else 'us'
         self.ext = FORMATS[index('Cover format', len(FORMATS))]
+        self.best_cover = index('Cover quality', len(QUALITIES)) == 1
         cover_only = bool(v['Cover only'])
         self.cover_only = cover_only
         self.get_cover = bool(v['Retrieve cover']) or cover_only
@@ -744,7 +758,7 @@ class AppleMusic:
         info = with_case(dict(info), self.case)
         cover = None
         if self.get_cover and info.get('#artwork'):
-            url = cover_url(info['#artwork'], self.size, self.ext)
+            url = cover_url(info['#artwork'], self.size, self.ext, self.best_cover)
             write_log(QCoreApplication.translate('Apple Music plugin', 'Retrieving cover: %s'), url)
             try:
                 data = _fetch(url)
