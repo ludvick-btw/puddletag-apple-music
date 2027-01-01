@@ -1,6 +1,6 @@
 [info]
 name = Apple Music
 author = ludvick-btw
-version = 0.20
+version = 0.21
 puddletag_version = 3.0.0
 description = Tag source that searches Apple Music (iTunes Search API, no key) and retrieves album tags and covers in the size you choose.
