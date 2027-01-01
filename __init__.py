@@ -892,16 +892,52 @@ class CoverWriter(QObject):
             write_log(QCoreApplication.translate('Apple Music plugin', 'Select the files of one folder to save the cover file.'))
 
 
+def _area_weights(source, target):
+    """How much of each source pixel falls into each target pixel."""
+    import numpy
+
+    scale = source / target
+    starts = numpy.arange(target) * scale
+    ends = starts + scale
+    pixels = numpy.arange(source)
+    overlap = numpy.minimum(ends[:, None], pixels[None, :] + 1) - numpy.maximum(starts[:, None], pixels[None, :])
+    weights = numpy.clip(overlap, 0, None)
+    return weights / weights.sum(axis=1, keepdims=True)
+
+
+def box_scale(image, width, height):
+    """The image scaled down by averaging the pixels each new pixel covers
+    (the Box filter of ImageMagick), the closest to the original. Needs
+    numpy; None without it, and the caller uses Qt's smooth scaling."""
+    try:
+        import numpy
+    except ImportError:
+        return None
+    image = image.convertToFormat(QImage.Format.Format_RGB888)
+    w, h, line = image.width(), image.height(), image.bytesPerLine()
+    pixels = numpy.frombuffer(image.constBits().asstring(line * h), numpy.uint8).reshape(h, line)[:, : w * 3]
+    pixels = pixels.reshape(h, w, 3).astype(numpy.float64)
+    wy, wx = _area_weights(h, height), _area_weights(w, width)
+    result = numpy.einsum('yh,hwc,xw->yxc', wy, pixels, wx, optimize=True)
+    result = numpy.ascontiguousarray(numpy.clip(numpy.rint(result), 0, 255).astype(numpy.uint8))
+    scaled = QImage(result.data, width, height, width * 3, QImage.Format.Format_RGB888)
+    return scaled.copy()  # Its own copy of the pixels, which numpy frees.
+
+
 def scale_cover(data, size, ext, quality):
-    """The cover scaled down to size with smoothing, as GIMP does; the
+    """The cover scaled down to size by averaging pixels (or, without numpy,
+    Qt's smoothing, close to GIMP's); the
     original when it isn't larger or can't be read. QImage works outside
     the main thread, so this runs in the search thread."""
     image = QImage.fromData(data)
     if image.isNull() or max(image.width(), image.height()) <= size:
         return data
-    image = image.scaled(
-        size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
-    )
+    target = image.size().scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio)
+    averaged = box_scale(image, target.width(), target.height())
+    if averaged is not None:
+        image = averaged
+    else:
+        image = image.scaled(target, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
     scaled = QByteArray()
     buffer = QBuffer(scaled)
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
