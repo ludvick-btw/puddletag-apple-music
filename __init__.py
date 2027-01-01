@@ -394,8 +394,64 @@ def use_field_picker():
             # Above OK and Cancel, and the stretch under them.
             self.field_picker = FieldPicker(edit, self)
             self.layout().insertWidget(self.layout().count() - 2, self.field_picker)
+            arrange_settings(self, [c[3] for c in controls])
 
     tagsources.SimpleDialog = SettingsWindow
+
+
+def _row(layout, widget):
+    """The index of the layout's item that holds the widget."""
+    for i in range(layout.count()):
+        item = layout.itemAt(i)
+        if item.widget() is widget:
+            return i
+        inner = item.layout()
+        if inner is not None and any(inner.itemAt(j).widget() is widget for j in range(inner.count())):
+            return i
+    return -1
+
+
+def arrange_settings(window, names):
+    """Headings over the cover's and the fields' settings, and settings that
+    make no sense with the ticks as they are greyed out."""
+    controls = dict(zip(names, window._controls))
+    layout = window.layout()
+    labels = {label.buddy(): label for label in window.findChildren(QLabel) if label.buddy() is not None}
+
+    def heading(text, before):
+        i = _row(layout, labels.get(before) or before)
+        if i >= 0:
+            label = QLabel(f'<b>{text}</b>')
+            label.setContentsMargins(0, 8, 0, 0)
+            layout.insertWidget(i, label)
+
+    heading(QCoreApplication.translate('Apple Music plugin', 'Cover'), controls['Cover size'])
+    heading(QCoreApplication.translate('Apple Music plugin', 'Fields'), window.field_picker)
+
+    def enable(name, on):
+        control = controls[name]
+        control.setEnabled(on)
+        if control in labels:
+            labels[control].setEnabled(on)
+
+    def update(*_):
+        cover = controls['Retrieve cover'].isChecked()
+        cover_only = controls['Cover only'].isChecked() and cover
+        tags = not cover_only
+        enable('Cover only', cover)
+        for name in ('Cover size', 'Cover format', 'Cover place'):
+            enable(name, cover)
+        enable('Cover file', cover and controls['Cover place'].currentIndex() != 0)
+        enable('Track total', tags)
+        enable('Letter case', tags)
+        enable('Rename folder', tags)
+        enable('Folder pattern', tags and controls['Rename folder'].isChecked())
+        window.field_picker.setEnabled(tags)
+
+    for name in ('Retrieve cover', 'Cover only', 'Rename folder'):
+        controls[name].toggled.connect(update)
+    controls['Cover place'].currentIndexChanged.connect(update)
+    update()
 
 
 def country_labels():
@@ -551,58 +607,63 @@ class AppleMusic:
         self.size = 500
         self.country = 'us'
         self.ext = 'jpg'
-        self.preferences = [
-            [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
-            [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
-            [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
-            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
-            [QCoreApplication.translate('Apple Music plugin', 'Retrieve only the cover, no tags'), CHECKBOX, False, 'Cover only'],
-        ]
-        self.preferences.append(
-            [QCoreApplication.translate('Apple Music plugin', 'Write the number of tracks to tracktotal and totaltracks'), CHECKBOX, False, 'Track total'],
-        )
         self.write_total = False
-        self.preferences.extend([
-            [QCoreApplication.translate('Apple Music plugin', 'Letter case of titles, albums and artists'), COMBO,
-             [[QCoreApplication.translate('Apple Music plugin', c) for c in CASES], 0], 'Letter case'],
-            [QCoreApplication.translate('Apple Music plugin', 'After saving, offer to rename the album folder when its name differs'), CHECKBOX, False, 'Rename folder'],
-            [QCoreApplication.translate('Apple Music plugin', 'Album folder name'), TEXT, '%year% %album%', 'Folder pattern'],
-            [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
-             [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
-            [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
-        ])
         self.cover_place = 0
         self.cover_file = 'cover'
         self.case = 0
         self.rename_folder = False
         self.folder_pattern = '%year% %album%'
         self.watcher = FolderWatcher(self)
-        self.preferences.append(
-            [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED]
-        )
+        # The settings window shows them in this order; the 4th item is the
+        # name each is saved under, which applyPrefs reads them by.
+        self.preferences = [
+            [QCoreApplication.translate('Apple Music plugin', 'Store country'), COMBO, [country_labels(), CODES.index(self.country)], 'Store country'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve cover'), CHECKBOX, True, 'Retrieve cover'],
+            [QCoreApplication.translate('Apple Music plugin', 'Retrieve only the cover, no tags'), CHECKBOX, False, 'Cover only'],
+            [QCoreApplication.translate('Apple Music plugin', 'Write the number of tracks to tracktotal and totaltracks'), CHECKBOX, False, 'Track total'],
+            [QCoreApplication.translate('Apple Music plugin', 'After saving, offer to rename the album folder when its name differs'), CHECKBOX, False, 'Rename folder'],
+            [QCoreApplication.translate('Apple Music plugin', 'Album folder name'), TEXT, '%year% %album%', 'Folder pattern'],
+            [QCoreApplication.translate('Apple Music plugin', 'Letter case of titles, albums and artists'), COMBO,
+             [[QCoreApplication.translate('Apple Music plugin', c) for c in CASES], 0], 'Letter case'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover size in pixels (10000 = the largest Apple has)'), SPINBOX, [100, 10000, 500], 'Cover size'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover format (PNG is about 3 times larger)'), COMBO, [['JPEG', 'PNG'], 0], 'Cover format'],
+            [QCoreApplication.translate('Apple Music plugin', 'Cover file name in the album folder (without extension)'), TEXT, 'cover', 'Cover file'],
+            [QCoreApplication.translate('Apple Music plugin', 'Put the cover'), COMBO,
+             [[QCoreApplication.translate('Apple Music plugin', p) for p in COVER_PLACES], 0], 'Cover place'],
+            [QCoreApplication.translate('Apple Music plugin', 'Fields to skip'), TEXT, ', '.join(old_ticks()), SKIPPED],
+        ]
         use_field_picker()
         # The file table exists once puddletag's window is up.
         QTimer.singleShot(0, self.watcher.connect)
         self.written = None  # (protected fields, cover only), unknown until the saved settings are applied.
 
     def applyPrefs(self, args):
-        self.size = int(args[0])
-        country = args[1]
+        v = dict(zip([p[3] for p in self.preferences], args))
+
+        def index(name, count):
+            try:
+                i = int(v[name])
+            except (TypeError, ValueError):
+                return 0
+            return i if 0 <= i < count else 0
+
+        self.size = int(v['Cover size'])
+        country = v['Store country']
         # Version 0.2 saved the country as typed text.
         if isinstance(country, str) and not country.isdigit():
             self.country = country.strip().lower() or 'us'
         else:
-            self.country = CODES[int(country)] if 0 <= int(country) < len(CODES) else 'us'
-        self.ext = FORMATS[int(args[2])]
-        cover_only = bool(args[4])
-        self.get_cover = bool(args[3]) or cover_only
-        self.write_total = bool(args[5])
-        self.case = int(args[6]) if 0 <= int(args[6]) < len(CASES) else 0
-        self.rename_folder = bool(args[7])
-        self.folder_pattern = str(args[8]).strip() or '%year% %album%'
-        self.cover_place = int(args[9]) if 0 <= int(args[9]) < len(COVER_PLACES) else 0
-        self.cover_file = safe_file_name(str(args[10])) or 'cover'
-        written = (list(dict.fromkeys(field_list(args[11]) + hidden_written_fields())), cover_only)
+            self.country = CODES[index('Store country', len(CODES))] if str(country).isdigit() else 'us'
+        self.ext = FORMATS[index('Cover format', len(FORMATS))]
+        cover_only = bool(v['Cover only'])
+        self.get_cover = bool(v['Retrieve cover']) or cover_only
+        self.write_total = bool(v['Track total'])
+        self.case = index('Letter case', len(CASES))
+        self.rename_folder = bool(v['Rename folder'])
+        self.folder_pattern = str(v['Folder pattern']).strip() or '%year% %album%'
+        self.cover_place = index('Cover place', len(COVER_PLACES))
+        self.cover_file = safe_file_name(str(v['Cover file'])) or 'cover'
+        written = (list(dict.fromkeys(field_list(v[SKIPPED]) + hidden_written_fields())), cover_only)
         # puddletag saves the Fields box itself, so at start there's nothing
         # to do; later, only a changed setting may change what the user typed.
         if self.written is not None and written != self.written:
@@ -692,7 +753,10 @@ class FolderWatcher:
     def connect(self):
         if self.connected:
             return
-        table = plugins.status['table']
+        try:
+            table = plugins.status['table']
+        except (KeyError, TypeError):
+            table = None
         if table is None:
             return
         table.previewModeChanged.connect(self.preview_mode_changed)
