@@ -349,97 +349,107 @@
         <translation>Pomijane pola</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="414"/>
+        <location filename="../__init__.py" line="428"/>
+        <source>Cover</source>
+        <translation>Okładka</translation>
+    </message>
+    <message>
+        <location filename="../__init__.py" line="429"/>
+        <source>Fields</source>
+        <translation>Pola</translation>
+    </message>
+    <message>
+        <location filename="../__init__.py" line="470"/>
         <source>Apple Music is busy, trying again in %s seconds.</source>
         <translation>Apple Music jest zajęte, ponowna próba za %s s.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="423"/>
+        <location filename="../__init__.py" line="479"/>
         <source>Apple Music&apos;s reply couldn&apos;t be read.</source>
         <translation>Nie udało się odczytać odpowiedzi Apple Music.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="430"/>
+        <location filename="../__init__.py" line="486"/>
         <source>As Apple Music has it</source>
         <translation>Jak w Apple Music</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="431"/>
+        <location filename="../__init__.py" line="487"/>
         <source>Mixed Case</source>
         <translation>Każdy Wyraz Wielką Literą</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="432"/>
+        <location filename="../__init__.py" line="488"/>
         <source>Sentence case</source>
         <translation>Jak w zdaniu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="433"/>
+        <location filename="../__init__.py" line="489"/>
         <source>lower case</source>
         <translation>małe litery</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="434"/>
+        <location filename="../__init__.py" line="490"/>
         <source>UPPER CASE</source>
         <translation>WIELKIE LITERY</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="440"/>
+        <location filename="../__init__.py" line="496"/>
         <source>In the music files</source>
         <translation>W plikach muzycznych</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="441"/>
+        <location filename="../__init__.py" line="497"/>
         <source>As a file in the album folder</source>
         <translation>Jako plik w katalogu albumu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="442"/>
+        <location filename="../__init__.py" line="498"/>
         <source>Both</source>
         <translation>W obu miejscach</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="545"/>
+        <location filename="../__init__.py" line="601"/>
         <source>&lt;p&gt;Searches Apple Music by artist and album.&lt;/p&gt;&lt;p&gt;Type &lt;b&gt;artist;album&lt;/b&gt;, or any words, to search by hand.&lt;/p&gt;</source>
         <translation>&lt;p&gt;Wyszukuje w Apple Music według wykonawcy i albumu.&lt;/p&gt;&lt;p&gt;Aby szukać ręcznie, wpisz &lt;b&gt;wykonawca;album&lt;/b&gt; albo dowolne słowa.&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="558"/>
+        <location filename="../__init__.py" line="621"/>
         <source>Retrieve cover</source>
         <translation>Pobieraj okładkę</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="570"/>
+        <location filename="../__init__.py" line="631"/>
         <source>Put the cover</source>
         <translation>Gdzie zapisywać okładkę</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="572"/>
+        <location filename="../__init__.py" line="630"/>
         <source>Cover file name in the album folder (without extension)</source>
         <translation>Nazwa pliku okładki w katalogu albumu (bez rozszerzenia)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="744"/>
+        <location filename="../__init__.py" line="808"/>
         <source>Rename album folder</source>
         <translation>Zmiana nazwy katalogu albumu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="745"/>
+        <location filename="../__init__.py" line="809"/>
         <source>The folder is named &lt;b&gt;%1&lt;/b&gt;, but by its tags it should be &lt;b&gt;%2&lt;/b&gt;. Rename it?</source>
         <translation>Katalog nazywa się &lt;b&gt;%1&lt;/b&gt;, a według tagów powinien &lt;b&gt;%2&lt;/b&gt;. Zmienić nazwę?</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="764"/>
+        <location filename="../__init__.py" line="828"/>
         <source>Cover saved as %s</source>
         <translation>Zapisano okładkę jako %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="766"/>
+        <location filename="../__init__.py" line="830"/>
         <source>Error saving the cover: %s</source>
         <translation>Błąd zapisu okładki: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="555"/>
+        <location filename="../__init__.py" line="628"/>
         <source>Cover size in pixels (10000 = the largest Apple has)</source>
         <translation>Rozmiar okładki w pikselach (10000 = największa, jaką ma Apple)</translation>
     </message>
@@ -449,62 +459,62 @@
         <translation>Pokazuj pola, których nazwy zaczynają się od %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="556"/>
+        <location filename="../__init__.py" line="620"/>
         <source>Store country</source>
         <translation>Kraj sklepu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="557"/>
+        <location filename="../__init__.py" line="629"/>
         <source>Cover format (PNG is about 3 times larger)</source>
         <translation>Format okładki (PNG jest około 3 razy większy)</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="559"/>
+        <location filename="../__init__.py" line="622"/>
         <source>Retrieve only the cover, no tags</source>
         <translation>Pobieraj tylko okładkę, bez tagów</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="562"/>
+        <location filename="../__init__.py" line="623"/>
         <source>Write the number of tracks to tracktotal and totaltracks</source>
         <translation>Zapisuj liczbę utworów do tracktotal i totaltracks</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="566"/>
+        <location filename="../__init__.py" line="626"/>
         <source>Letter case of titles, albums and artists</source>
         <translation>Wielkość liter w tytułach, albumach i wykonawcach</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="568"/>
+        <location filename="../__init__.py" line="624"/>
         <source>After saving, offer to rename the album folder when its name differs</source>
         <translation>Po zapisaniu proponuj zmianę nazwy katalogu albumu, jeśli się różni</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="569"/>
+        <location filename="../__init__.py" line="625"/>
         <source>Album folder name</source>
         <translation>Nazwa katalogu albumu</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="581"/>
+        <location filename="../__init__.py" line="633"/>
         <source>Fields to skip</source>
         <translation>Pola do pominięcia</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="613"/>
+        <location filename="../__init__.py" line="674"/>
         <source>Searching Apple Music for %s</source>
         <translation>Wyszukiwanie w Apple Music: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="634"/>
+        <location filename="../__init__.py" line="695"/>
         <source>Album or artist required.</source>
         <translation>Potrzebny jest album albo wykonawca.</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="658"/>
+        <location filename="../__init__.py" line="719"/>
         <source>Retrieving cover: %s</source>
         <translation>Pobieranie okładki: %s</translation>
     </message>
     <message>
-        <location filename="../__init__.py" line="666"/>
+        <location filename="../__init__.py" line="727"/>
         <source>Error retrieving cover: %s</source>
         <translation>Błąd pobierania okładki: %s</translation>
     </message>
