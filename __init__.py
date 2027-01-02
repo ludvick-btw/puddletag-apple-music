@@ -872,7 +872,7 @@ class FolderWatcher:
             return
         from puddlestuff.functions import tag_to_filename
 
-        new = tag_to_filename(self.source.folder_pattern, files[0], files[0], False, {}, True)
+        new = tag_to_filename(folder_pattern(self.source.folder_pattern), files[0], files[0], False, {}, True)
         old = files[0].dirpath
         if not new:
             return
@@ -892,7 +892,7 @@ class FolderWatcher:
             from puddlestuff.mainwin.funcs import run_func
 
             func = findfunc.Function('tag_dir')
-            func.args = [self.source.folder_pattern]
+            func.args = [folder_pattern(self.source.folder_pattern)]
             func.tag = ['__dirpath_unused']  # tag_dir ignores it, as puddletag's own Rename Directories.
             run_func(files, func)
 
@@ -974,6 +974,12 @@ def scale_cover(data, size, ext, quality, exact=True):
     else:
         ok = image.convertToFormat(QImage.Format.Format_RGB888).save(buffer, 'JPG', quality)
     return bytes(scaled) if ok and scaled.size() else data
+
+
+def folder_pattern(pattern):
+    """The folder name's pattern with only the year of a full date
+    (2025-12-05 → 2025): folders are named by the year."""
+    return pattern.replace('%year%', '$left(%year%,4)')
 
 
 def write_cover_file(folder, name, data):
