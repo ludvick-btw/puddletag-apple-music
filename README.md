@@ -47,3 +47,37 @@ Apple limits requests to about 20 a minute. When it says no, the plugin waits 10
 ## License
 
 GPL-3.0-or-later, like puddletag.
+
+## Versions
+
+To build an older version, put its commit at the end of `source=` in the PKGBUILD, e.g. `git+…/puddletag-apple-music.git#commit=08fa513`.
+
+| Version | Commit |
+|---|---|
+| 0.21.1 | `08fa513` |
+| 0.21 | `589e2e9` |
+| 0.20 | `3e8846c` |
+| 0.19 | `6e40202` |
+| 0.18 | `7a3de35` |
+| 0.17.1 | `37afc3c` |
+| 0.17 | `18cb27f` |
+| 0.16.1 | `f794d20` |
+| 0.16 | `032c346` |
+| 0.15 | `985fdac` |
+| 0.14 | `49fbfd9` |
+| 0.13 | `64219e8` |
+| 0.12.1 | `271a695` |
+| 0.12 | `64d2cfe` |
+| 0.11.1 | `2af9a07` |
+| 0.11 | `54212d0` |
+| 0.10 | `ad6a17b` |
+| 0.9.1 | `388e27b` |
+| 0.9 | `daa4c19` |
+| 0.8.1 | `e77309d` |
+| 0.8 | `a6c1540` |
+| 0.7 | `d9889b5` |
+| 0.6 | `f4f4800` |
+| 0.5 | `08841b0` |
+| 0.4 | `0256893` |
+| 0.3.1 | `724af29` |
+| 0.3 | `e809c64` |
